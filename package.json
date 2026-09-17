@@ -1,6 +1,6 @@
 {
   "name": "react-atomic-design-system",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "A React atomic-design component library (atoms and molecules) built on Tailwind CSS v4 and Radix UI primitives, with full prop-level documentation.",
   "type": "module",
   "license": "MIT",
