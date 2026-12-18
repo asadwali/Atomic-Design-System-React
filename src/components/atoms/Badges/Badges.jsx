@@ -2,6 +2,7 @@ import clsx from 'clsx';
 import { X } from 'lucide-react';
 import Avatar from '../Avatar/Avatar';
 import { useState } from 'react';
+import { useLabels } from '../../../lib/labels';
 
 const variantStyles = {
   primary: 'bg-violet-100 text-violet-800 dark:bg-violet-200 dark:text-violet-900',
@@ -47,8 +48,11 @@ const Badge = ({
   className = '',
   image,
   closable = false,
+  onClose,
+  closeLabel,
   ...props
 }) => {
+  const labels = useLabels();
   const isIconOnly = !children && (leftIcon || rightIcon);
 
   const badgeClasses = clsx(
@@ -60,32 +64,35 @@ const Badge = ({
 
   const dotClasses = clsx('rounded-full bg-current', dotSizeStyles[size]);
 
-    const [visible, setVisible] = useState(true);
-    if (!visible) return null;
+  const [visible, setVisible] = useState(true);
+  if (!visible) return null;
 
   return (
     <span className={badgeClasses} {...props}>
       {image && (
-           <Avatar  imageUrl={image} />
+        <Avatar imageUrl={image} alt="" />
       )}
       {/* Normal children + icons */}
-      {dotLeft && <span className={clsx(dotClasses, '')} />}
-      {leftIcon && <span className={children ? '' : ''}>{leftIcon}</span>}
+      {dotLeft && <span aria-hidden="true" className={dotClasses} />}
+      {leftIcon && <span aria-hidden={children ? true : undefined}>{leftIcon}</span>}
       {children}
-      {rightIcon && <span className={children ? '' : ''}>{rightIcon}</span>}
-      {dotRight && <span className={clsx(dotClasses, '')} />}
+      {rightIcon && <span aria-hidden={children ? true : undefined}>{rightIcon}</span>}
+      {dotRight && <span aria-hidden="true" className={dotClasses} />}
 
       {/* Chip close button */}
       {closable && (
         <button
           type="button"
-         onClick={(e) => {
-          e.stopPropagation();
-          setVisible(false);
-        }}
+          aria-label={closeLabel ?? labels.close}
+          onClick={(e) => {
+            e.stopPropagation();
+            // With onClose the parent owns visibility (e.g. removes the filter chip).
+            if (onClose) onClose(e);
+            else setVisible(false);
+          }}
           className="inline-flex items-center justify-center rounded-full hover:bg-black/10 size-4"
         >
-          <X className="size-3" />
+          <X aria-hidden="true" className="size-3" />
         </button>
       )}
     </span>

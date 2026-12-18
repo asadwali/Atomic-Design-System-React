@@ -1,6 +1,9 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import clsx from 'clsx';
+import { useLayoutEffect, useRef } from 'react';
 import Button from '../../atoms/Button/Button';
+
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : () => {};
 
 const VARIANT_CLASSES = {
     primary: 'bg-blue-100 text-blue-600',
@@ -35,6 +38,13 @@ const Modal = ({
     icon,
     className,
 }) => {
+    // Radix only restores focus to its own Dialog.Trigger. Modal is opened via
+    // `isOpen`, so remember what had focus and return it on close.
+    const returnFocusRef = useRef(null);
+    useIsoLayoutEffect(() => {
+        if (isOpen && typeof document !== 'undefined') returnFocusRef.current = document.activeElement;
+    }, [isOpen]);
+
     const handleOpenChange = (open) => {
         if (!open) onClose?.();
     };
@@ -70,6 +80,7 @@ const Modal = ({
         <>
             {secondaryAction?.label && (
                 <Button
+                    type="button"
                     variant="outline"
                     size="base"
                     className={buttonClassName}
@@ -80,6 +91,7 @@ const Modal = ({
             )}
             {primaryAction?.label && (
                 <Button
+                    type="button"
                     variant={variant}
                     size="base"
                     className={buttonClassName}
@@ -97,6 +109,12 @@ const Modal = ({
                 <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50" />
                 <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center">
                     <DialogPrimitive.Content
+                        aria-modal="true"
+                        onCloseAutoFocus={(e) => {
+                            e.preventDefault();
+                            const el = returnFocusRef.current;
+                            if (el && el.isConnected && typeof el.focus === 'function') el.focus();
+                        }}
                         className={clsx(
                             'pointer-events-auto bg-white rounded-lg shadow-lg mx-4 p-6 focus:outline-none',
                             className

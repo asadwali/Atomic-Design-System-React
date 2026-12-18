@@ -73,10 +73,12 @@ const DataTableGrid = ({
     onFilterPanelSearch,
     loading = false,
     emptyMessage,
-    getRowId = defaultGetRowId,
+    getRowId: getRowIdProp = defaultGetRowId,
     labels: labelOverrides = {},
 }) => {
     const labels = { ...useLabels(), ...labelOverrides };
+    // TanStack needs string ids; accept numbers too.
+    const getRowId = (row, index) => String(getRowIdProp(row, index));
     const pageSizeLabelId = useId();
     const [sorting, setSorting] = useState([])
     const [columnFilters, setColumnFilters] = useState([])

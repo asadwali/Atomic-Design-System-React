@@ -56,6 +56,8 @@ const Avatar = ({
   notificationColor = 'bg-green-500',
 
   showCompanyIcon = false,
+  className,
+  ...rest
 }) => {
   const sizeClass = sizeMap[size] || 'size-4';
   const dotClass = dotPositionMap[size];
@@ -63,35 +65,38 @@ const Avatar = ({
   const initials = userName ? getInitials(userName) : '';
 
   return (
-    <div className={clsx('relative inline-block', sizeClass)}>
+    <span className={clsx('relative inline-block shrink-0', sizeClass, className)} {...rest}>
       {/* Avatar Content */}
-      <div
-        tabIndex={0}
+      <span
+        role={imageUrl ? undefined : 'img'}
+        aria-label={imageUrl ? undefined : (alt ?? userName) || undefined}
+        aria-hidden={!imageUrl && !(alt ?? userName) ? true : undefined}
         className={clsx(
-          'rounded-full overflow-hidden w-full h-full transition-all duration-200',
+          'block rounded-full overflow-hidden w-full h-full transition-all duration-200',
           stateRing[state]
         )}
       >
         {imageUrl ? (
           <img src={imageUrl} alt={alt ?? userName} className="object-cover w-full h-full" />
         ) : type === 'initials' && initials ? (
-          <div className="flex items-center justify-center w-full h-full bg-blue-50 text-blue-600 font-semibold text-sm uppercase">
+          <span aria-hidden="true" className="flex items-center justify-center w-full h-full bg-blue-50 text-blue-600 font-semibold text-sm uppercase">
             {initials}
-          </div>
+          </span>
         ) : type === 'icon' && placeholderIcon ? (
-          <div className="flex items-center justify-center w-full h-full bg-blue-50 text-blue-600 text-2xl">
+          <span aria-hidden="true" className="flex items-center justify-center w-full h-full bg-blue-50 text-blue-600 text-2xl">
             {placeholderIcon}
-          </div>
+          </span>
         ) : (
-          <div className="flex items-center justify-center w-full h-full bg-gray-100 text-gray-400 text-xl">
+          <span aria-hidden="true" className="flex items-center justify-center w-full h-full bg-gray-100 text-gray-400 text-xl">
             ?
-          </div>
+          </span>
         )}
-      </div>
+      </span>
 
       {/* Notification Dot */}
       {showNotification && (
         <span
+          aria-hidden="true"
           className={clsx(
             'absolute rounded-full border-2 border-white',
             notificationColor,
@@ -102,7 +107,7 @@ const Avatar = ({
 
       {/* Company Icon/Image */}
       {showCompanyIcon && (companyIcon || companyImageUrl) && (
-        <div
+        <span
           className={clsx(
             'absolute bg-white rounded-full shadow-sm flex items-center justify-center overflow-hidden',
             companyClass
@@ -117,9 +122,9 @@ const Avatar = ({
           ) : (
             companyIcon
           )}
-        </div>
+        </span>
       )}
-    </div>
+    </span>
   );
 };
 

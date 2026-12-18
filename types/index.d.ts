@@ -1,9 +1,12 @@
 // Type declarations for react-atomic-design-system.
 // Hand-maintained from the component sources and the README prop tables.
-// Keep in sync when a component's props change. Contains no `any`.
+// Keep in sync when a component's props change. The only `any` is GridColumnDef
+// (TanStack's own recommendation for column arrays); see types/test.tsx.
 
 import type {
   ButtonHTMLAttributes,
+  FocusEvent,
+  TextareaHTMLAttributes,
   ChangeEvent,
   ComponentType,
   ForwardRefExoticComponent,
@@ -86,6 +89,12 @@ export interface Labels {
   notifications: string;
   userMenu: string;
   close: string;
+  add: string;
+  clear: string;
+  morePeople: (count: number) => string;
+  unit: string;
+  otpDigit: (index: number, length: number) => string;
+  verificationCode: string;
   tabs: string;
   progress: string;
   messages: string;
@@ -103,7 +112,7 @@ export declare function useLabels(): Labels;
 /* Atoms                                                               */
 /* ------------------------------------------------------------------ */
 
-export interface AvatarProps {
+export interface AvatarProps extends HTMLAttributes<HTMLSpanElement> {
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '';
   imageUrl?: string;
   state?: 'default' | 'hover' | 'focused';
@@ -119,6 +128,7 @@ export interface AvatarProps {
   showNotification?: boolean;
   notificationColor?: string;
   showCompanyIcon?: boolean;
+  className?: string;
 }
 export declare function Avatar(props: AvatarProps): JSX.Element;
 
@@ -133,6 +143,10 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   className?: string;
   image?: string;
   closable?: boolean;
+  /** Called when the close button is clicked. When set, the parent controls visibility. */
+  onClose?: (event: MouseEvent<HTMLButtonElement>) => void;
+  /** Accessible name of the close button. Defaults to `labels.close`. */
+  closeLabel?: string;
 }
 export declare function Badge(props: BadgeProps): JSX.Element | null;
 
@@ -144,8 +158,11 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   rightIcon?: ReactNode;
   className?: string;
   disabled?: boolean;
+  /** Defaults to `"button"` (not submit). Pass `type="submit"` for submit buttons. */
+  type?: 'button' | 'submit' | 'reset';
 }
-export declare function Button(props: ButtonProps): JSX.Element;
+/** Icon-only buttons need `aria-label` or `aria-labelledby`. */
+export declare const Button: ForwardRefExoticComponent<ButtonProps & RefAttributes<HTMLButtonElement>>;
 
 export interface ButtonGroupItem {
   label?: ReactNode;
@@ -198,20 +215,21 @@ export interface CalendarDatePickerProps extends Omit<ButtonHTMLAttributes<HTMLB
 export declare const CalendarDatePicker: ForwardRefExoticComponent<CalendarDatePickerProps & RefAttributes<HTMLButtonElement>>;
 
 export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
-  label?: string;
+  label?: ReactNode;
+  id?: string;
   type?: string;
-  as?: 'input' | 'textarea';
   size?: InputSize;
   variant?: InputVariant;
   iconLeft?: ReactNode;
   iconRight?: ReactNode;
-  error?: string;
+  /** Error text. Sets aria-invalid and is linked through aria-describedby. */
+  error?: ReactNode;
   fixedLeftText?: string;
   fixedRightText?: string;
-  helperText?: string;
+  helperText?: ReactNode;
   className?: string;
 }
-export declare function Input(props: InputProps): JSX.Element;
+export declare const Input: ForwardRefExoticComponent<InputProps & RefAttributes<HTMLInputElement>>;
 
 export interface OTPInputProps {
   value?: string;
@@ -222,7 +240,10 @@ export interface OTPInputProps {
   helperText?: string;
   error?: string;
   disabled?: boolean;
+  /** Name of the hidden input that submits the whole code. Default `"otp"`. */
   name?: string;
+  /** Base id for the label and message. */
+  id?: string;
 }
 export declare function OTPInput(props: OTPInputProps): JSX.Element;
 
@@ -230,7 +251,7 @@ export interface CircularProgressBarProps {
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   percentage?: number;
   label?: string;
-  variant?: string;
+  variant?: 'primary';
   bgColor?: string;
   className?: string;
 }
@@ -239,39 +260,50 @@ export declare function SemiCircularProgressBar(props: CircularProgressBarProps)
 
 export interface ProgressBarProps {
   progress?: number;
-  variant?: string;
+  variant?: 'primary';
   showPercentage?: 'none' | 'inline-right' | 'tooltip-top' | 'tooltip-bottom' | 'below-right';
   className?: string;
 }
 export declare function ProgressBar(props: ProgressBarProps): JSX.Element;
 
-export interface TextareaProps {
-  label?: string;
-  name?: string;
-  placeholder?: string;
-  value?: string;
-  onChange?: (event: ChangeEvent<HTMLTextAreaElement>) => void;
+export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  label?: ReactNode;
+  id?: string;
   variant?: 'primary' | 'danger';
-  disabled?: boolean;
-  error?: string;
-  helperText?: string;
+  /** Error text. Sets aria-invalid and is linked through aria-describedby. */
+  error?: ReactNode;
+  helperText?: ReactNode;
   rows?: number;
   className?: string;
 }
-export declare function Textarea(props: TextareaProps): JSX.Element;
+export declare const Textarea: ForwardRefExoticComponent<TextareaProps & RefAttributes<HTMLTextAreaElement>>;
 
 /* ------------------------------------------------------------------ */
 /* Molecules                                                           */
 /* ------------------------------------------------------------------ */
 
+export interface AvatarGroupItem {
+  name: string;
+  imageUrl?: string;
+}
 export interface AvatarGroupProps {
-  /** Image URLs, or names (rendered as initials). */
-  avatars?: string[];
+  /**
+   * `{ name, imageUrl? }` objects. Strings are still accepted: values starting
+   * with `http(s):`, `data:`, `blob:` or `/` are image URLs, anything else is a name.
+   */
+  avatars?: Array<AvatarGroupItem | string>;
   size?: Size3;
   maxVisible?: number;
   showMoreButton?: boolean;
   showAddButton?: boolean;
   onAddClick?: (event: MouseEvent<HTMLButtonElement>) => void;
+  /** Makes the "+N" indicator a button. */
+  onMoreClick?: (event: MouseEvent<HTMLButtonElement>) => void;
+  /** Accessible name of the add button. Defaults to `labels.add`. */
+  addLabel?: string;
+  /** Accessible name of the "+N" indicator. Defaults to `labels.morePeople(n)`. */
+  moreLabel?: string;
+  className?: string;
 }
 export declare function AvatarGroup(props: AvatarGroupProps): JSX.Element;
 
@@ -293,6 +325,7 @@ export interface BadgeGroupProps {
   buttonLabel?: ReactNode;
   buttonIcon?: ReactNode;
   buttonIconPosition?: Side;
+  onButtonClick?: (event: MouseEvent<HTMLButtonElement>) => void;
 }
 export declare function BadgeGroup(props: BadgeGroupProps): JSX.Element;
 
@@ -342,7 +375,12 @@ export interface CheckBoxProps extends Omit<InputHTMLAttributes<HTMLInputElement
 }
 export declare const CheckBox: ForwardRefExoticComponent<CheckBoxProps & RefAttributes<HTMLInputElement>>;
 
-export interface CheckBoxGroupProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onChange'> {
+/**
+ * Checkbox-like cards are controlled (`checked`) or uncontrolled (`defaultChecked`).
+ * `ref` and native input attributes go to the hidden input; `onChange` receives the
+ * native change event (works with react-hook-form `register`).
+ */
+export interface CheckBoxGroupProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'type' | 'onChange' | 'checked' | 'defaultChecked' | 'title'> {
   id?: string;
   type?: 'checkbox' | 'radio';
   label?: ReactNode;
@@ -354,6 +392,7 @@ export interface CheckBoxGroupProps extends Omit<HTMLAttributes<HTMLDivElement>,
   checkboxPosition?: Side;
   mediaPosition?: Side;
   checked?: boolean;
+  defaultChecked?: boolean;
   indeterminate?: boolean;
   onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
   disabled?: boolean;
@@ -362,9 +401,9 @@ export interface CheckBoxGroupProps extends Omit<HTMLAttributes<HTMLDivElement>,
   squareCheckbox?: boolean;
   className?: string;
 }
-export declare function CheckBoxGroup(props: CheckBoxGroupProps): JSX.Element;
+export declare const CheckBoxGroup: ForwardRefExoticComponent<CheckBoxGroupProps & RefAttributes<HTMLInputElement>>;
 
-export interface CardCheckboxWithHeaderProps extends Omit<LabelHTMLAttributes<HTMLLabelElement>, 'onChange' | 'title'> {
+export interface CardCheckboxWithHeaderProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'type' | 'onChange' | 'checked' | 'defaultChecked' | 'title'> {
   id?: string;
   name?: string;
   title?: ReactNode;
@@ -375,6 +414,7 @@ export interface CardCheckboxWithHeaderProps extends Omit<LabelHTMLAttributes<HT
   badge?: ReactNode;
   badgeProps?: BadgeProps;
   checked?: boolean;
+  defaultChecked?: boolean;
   indeterminate?: boolean;
   onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
   disabled?: boolean;
@@ -383,12 +423,13 @@ export interface CardCheckboxWithHeaderProps extends Omit<LabelHTMLAttributes<HT
   variant?: 'primary' | 'secondary';
   className?: string;
 }
-export declare function CardCheckboxWithHeader(props: CardCheckboxWithHeaderProps): JSX.Element;
+export declare const CardCheckboxWithHeader: ForwardRefExoticComponent<CardCheckboxWithHeaderProps & RefAttributes<HTMLInputElement>>;
 
-export interface PaymentCheckBoxCardProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onChange' | 'title'> {
+export interface PaymentCheckBoxCardProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'type' | 'onChange' | 'checked' | 'defaultChecked' | 'title'> {
   id?: string;
   name?: string;
   checked?: boolean;
+  defaultChecked?: boolean;
   indeterminate?: boolean;
   onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
   disabled?: boolean;
@@ -399,12 +440,12 @@ export interface PaymentCheckBoxCardProps extends Omit<HTMLAttributes<HTMLDivEle
   title?: ReactNode;
   description?: ReactNode;
   helperText?: ReactNode;
-  /** Inline button text; the button is hidden when omitted. */
+  /** Action button text; the button is type="button" and sits outside the label. */
   buttonLabel?: ReactNode;
   onButtonClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   className?: string;
 }
-export declare function PaymentCheckBoxCard(props: PaymentCheckBoxCardProps): JSX.Element;
+export declare const PaymentCheckBoxCard: ForwardRefExoticComponent<PaymentCheckBoxCardProps & RefAttributes<HTMLInputElement>>;
 
 export interface SelectItemData {
   name: string;
@@ -414,17 +455,23 @@ export interface SelectItemData {
   statusColor?: string;
 }
 
+/** WAI-ARIA editable combobox. Controlled (`value`) or uncontrolled (`defaultSelected`). */
 export interface ComboboxDropdownProps {
   label?: ReactNode;
+  id?: string;
+  /** Renders a hidden input with the selected item's `name` (for form posts). */
+  name?: string;
+  value?: SelectItemData | null;
+  onChange?: (item: SelectItemData | null) => void;
+  onBlur?: (event: FocusEvent<HTMLDivElement>) => void;
+  required?: boolean;
   /** Defaults to `labels.selectPlaceholder`. */
   placeholder?: string;
-  /** Defaults to `labels.searchPlaceholder`. */
+  /** Used as the placeholder when `placeholder` is not set. */
   searchPlaceholder?: string;
   /** Defaults to `labels.noResults`. */
   noResultsText?: ReactNode;
   leftIcon?: ReactNode;
-  showSecondaryText?: boolean;
-  showRightAvatar?: boolean;
   items?: SelectItemData[];
   inputClassName?: string;
   variant?: 'simple' | 'avatar' | 'userIcon' | 'statusIndicator';
@@ -434,9 +481,14 @@ export interface ComboboxDropdownProps {
   disabled?: boolean;
   showTag?: boolean;
   defaultSelected?: SelectItemData | null;
+  /** @deprecated No effect: the input itself filters the list. */
   searchable?: boolean;
+  /** @deprecated No effect. */
+  showSecondaryText?: boolean;
+  /** @deprecated No effect. */
+  showRightAvatar?: boolean;
 }
-export declare function ComboboxDropdown(props: ComboboxDropdownProps): JSX.Element;
+export declare const ComboboxDropdown: ForwardRefExoticComponent<ComboboxDropdownProps & RefAttributes<HTMLInputElement>>;
 
 export interface DropdownMenuItemData {
   label: ReactNode;
@@ -455,22 +507,41 @@ export interface DropdownsProps extends Omit<HTMLAttributes<HTMLDivElement>, 'on
   withShortcuts?: boolean;
   withCount?: boolean;
   onSelect?: (item: DropdownMenuItemData) => void;
+  /** Called on Escape (close the panel and return focus to its trigger). */
+  onClose?: () => void;
+  /** Focus the first item on mount. */
+  autoFocus?: boolean;
+  /** Accessible name of the menu (or use ariaLabelledBy). */
+  ariaLabel?: string;
+  ariaLabelledBy?: string;
   className?: string;
 }
+/** WAI-ARIA menu: role="menu", menuitem / menuitemcheckbox, roving focus. */
 export declare function Dropdowns(props: DropdownsProps): JSX.Element;
 
+/** WAI-ARIA select-only combobox. Controlled (`value`) or uncontrolled (`defaultSelected`). */
 export interface DropdownSelectProps {
   label?: ReactNode;
+  id?: string;
+  /** Renders a hidden input with the selected item's `name`; form reset restores the default. */
+  name?: string;
   items?: SelectItemData[];
   variant?: InputVariant;
   type?: 'avatar' | 'userIcon' | 'statusIndicator' | '';
+  value?: SelectItemData | null;
   onChange?: (item: SelectItemData | null) => void;
+  onBlur?: (event: FocusEvent<HTMLDivElement>) => void;
+  required?: boolean;
   /** Defaults to `labels.selectPlaceholder`. */
   placeholder?: string;
   /** Defaults to `labels.searchPlaceholder`. */
   searchPlaceholder?: string;
   /** Defaults to `labels.noResults`. */
   noResultsText?: ReactNode;
+  /** Show the clear button when something is selected. Default true. */
+  clearable?: boolean;
+  /** Accessible name of the clear button. Defaults to `labels.clear`. */
+  clearLabel?: string;
   placeholderIcon?: ReactNode;
   showPlaceholderIcon?: boolean;
   defaultSelected?: SelectItemData | null;
@@ -480,26 +551,33 @@ export interface DropdownSelectProps {
   showTag?: boolean;
   searchable?: boolean;
 }
-export declare function DropdownSelect(props: DropdownSelectProps): JSX.Element;
+export declare const DropdownSelect: ForwardRefExoticComponent<DropdownSelectProps & RefAttributes<HTMLButtonElement>>;
 
-export interface InputWithDropDownProps {
-  label?: ReactNode;
-  name: string;
-  type?: string;
-  placeholder?: string;
+export interface InputWithDropDownOptions {
+  name?: string;
+  options: string[];
   value?: string;
-  onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
+  defaultValue?: string;
+  onChange?: (value: string) => void;
+  /** Accessible name of the select. Defaults to `labels.unit`. */
+  label?: string;
+}
+export interface InputWithDropDownProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
+  label?: ReactNode;
+  id?: string;
+  name?: string;
+  type?: string;
   leftIcon?: ReactNode;
   rightIcon?: ReactNode;
-  dropdown?: { name?: string; defaultValue?: string; options: string[] };
-  error?: string;
-  helperText?: string;
+  dropdown?: InputWithDropDownOptions;
+  error?: ReactNode;
+  helperText?: ReactNode;
   className?: string;
   disabled?: boolean;
   size?: InputSize;
   variant?: InputVariant;
 }
-export declare function InputWithDropDown(props: InputWithDropDownProps): JSX.Element;
+export declare const InputWithDropDown: ForwardRefExoticComponent<InputWithDropDownProps & RefAttributes<HTMLInputElement>>;
 
 export interface ModalAction {
   label?: ReactNode;
@@ -609,7 +687,8 @@ export interface SocialMediaButtonProps extends ButtonHTMLAttributes<HTMLButtonE
   showLabel?: boolean;
   className?: string;
 }
-export declare function SocialMediaButton(props: SocialMediaButtonProps): JSX.Element;
+/** When `showLabel` is false, `label` becomes the aria-label. */
+export declare const SocialMediaButton: ForwardRefExoticComponent<SocialMediaButtonProps & RefAttributes<HTMLButtonElement>>;
 
 export interface StepperStep {
   id: number;
@@ -721,7 +800,8 @@ export interface ToggleProps extends Omit<InputHTMLAttributes<HTMLInputElement>,
   id?: string;
   className?: string;
 }
-export declare function Toggle(props: ToggleProps): JSX.Element;
+/** Native checkbox with role="switch". */
+export declare const Toggle: ForwardRefExoticComponent<ToggleProps & RefAttributes<HTMLInputElement>>;
 
 /** Accessible tooltip: role="tooltip", aria-describedby, opens on hover and focus, Escape closes. */
 export interface TooltipProps {
@@ -744,11 +824,10 @@ export declare function Tooltip(props: TooltipProps): JSX.Element;
 
 export type RowId = string | number;
 
-export interface DataTableColumn<T> {
-  accessor: Extract<keyof T, string> | string;
-  header: ReactNode;
-  render?: (item: T) => ReactNode;
-}
+/** A column bound to a row key, or a computed column with an `id` and a `render`. */
+export type DataTableColumn<T> =
+  | { accessor: Extract<keyof T, string>; header: ReactNode; render?: (item: T) => ReactNode }
+  | { id: string; header: ReactNode; render: (item: T) => ReactNode };
 export interface DataTableAction {
   label: string;
   icon?: ReactNode;
@@ -800,10 +879,18 @@ export interface FilterPanelValues {
  * Server mode (`serverSide` or the `manual*` flags): `data` is the current page and
  * `rowCount` the total; changes are reported through the on*Change callbacks.
  */
+/**
+ * A TanStack v8 column for any value type. `ColumnDef<T, unknown>` would reject
+ * `createColumnHelper().accessor(...)` columns (their callbacks are typed per
+ * value), so the value type is `any`, as TanStack's docs recommend.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type GridColumnDef<T> = ColumnDef<T, any>;
+
 export interface DataTableGridProps<T extends object = Record<string, unknown>> {
   title?: ReactNode;
   description?: ReactNode;
-  columns: ColumnDef<T, unknown>[];
+  columns: GridColumnDef<T>[];
   data: T[];
   filterColumnKey?: string[];
   showFilterInput?: boolean;
@@ -830,7 +917,8 @@ export interface DataTableGridProps<T extends object = Record<string, unknown>> 
   onFilterPanelSearch?: (filters: FilterPanelValues) => void;
   loading?: boolean;
   emptyMessage?: ReactNode;
-  getRowId?: (row: T) => string;
+  /** Row id used for selection and pinning (converted to a string). */
+  getRowId?: (row: T, index: number) => RowId;
   labels?: LabelOverrides;
 }
 export declare function DataTableGrid<T extends object = Record<string, unknown>>(props: DataTableGridProps<T>): JSX.Element;

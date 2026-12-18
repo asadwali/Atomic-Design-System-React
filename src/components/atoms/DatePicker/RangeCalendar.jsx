@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useState } from "react"
+import { forwardRef, useEffect, useId, useRef, useState } from "react"
 import {
     endOfDay,
     endOfMonth,
@@ -72,7 +72,7 @@ const multiSelectVariants = cva(
 export const CalendarDatePicker = forwardRef(
     (
         {
-            id = "calendar-date-picker",
+            id,
             className,
             date,
             closeOnSelect = false,
@@ -105,6 +105,9 @@ export const CalendarDatePicker = forwardRef(
             numberOfMonths === 2 ? date?.to?.getFullYear() : date?.from?.getFullYear()
         );
         const [highlightedPart, setHighlightedPart] = useState(null);
+        const partRefs = useRef({});
+        const autoId = useId();
+        const triggerId = id ?? autoId;
 
         const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -290,7 +293,7 @@ export const CalendarDatePicker = forwardRef(
             setHighlightedPart(null);
         };
 
-        const handleWheel = (event, part) => {
+        const handleWheel = (event) => {
             event.preventDefault();
             setSelectedRange(null);
             if (highlightedPart === "firstDay") {
@@ -332,21 +335,7 @@ export const CalendarDatePicker = forwardRef(
         };
 
         useEffect(() => {
-            const firstDayElement = document.getElementById(`firstDay-${id}`);
-            const firstMonthElement = document.getElementById(`firstMonth-${id}`);
-            const firstYearElement = document.getElementById(`firstYear-${id}`);
-            const secondDayElement = document.getElementById(`secondDay-${id}`);
-            const secondMonthElement = document.getElementById(`secondMonth-${id}`);
-            const secondYearElement = document.getElementById(`secondYear-${id}`);
-
-            const elements = [
-                firstDayElement,
-                firstMonthElement,
-                firstYearElement,
-                secondDayElement,
-                secondMonthElement,
-                secondYearElement,
-            ];
+            const elements = Object.values(partRefs.current);
 
             const addPassiveEventListener = (element) => {
                 if (element) {
@@ -388,7 +377,7 @@ export const CalendarDatePicker = forwardRef(
                 <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
                     <PopoverTrigger asChild>
                         <Button
-                            id="date"
+                            id={triggerId}
                             ref={ref}
                             {...props}
                             className={cn(
@@ -404,7 +393,7 @@ export const CalendarDatePicker = forwardRef(
                                     date.to ? (
                                         <>
                                             <span
-                                                id={`firstDay-${id}`}
+                                                ref={(el) => (partRefs.current.firstDay = el)}
                                                 className={cn(
                                                     "date-part",
                                                     highlightedPart === "firstDay" &&
@@ -416,7 +405,7 @@ export const CalendarDatePicker = forwardRef(
                                                 {formatWithTz(date.from, "dd")}
                                             </span>{" "}
                                             <span
-                                                id={`firstMonth-${id}`}
+                                                ref={(el) => (partRefs.current.firstMonth = el)}
                                                 className={cn(
                                                     "date-part",
                                                     highlightedPart === "firstMonth" &&
@@ -429,7 +418,7 @@ export const CalendarDatePicker = forwardRef(
                                             </span>
                                             ,{" "}
                                             <span
-                                                id={`firstYear-${id}`}
+                                                ref={(el) => (partRefs.current.firstYear = el)}
                                                 className={cn(
                                                     "date-part",
                                                     highlightedPart === "firstYear" &&
@@ -444,7 +433,7 @@ export const CalendarDatePicker = forwardRef(
                                                 <>
                                                     {" - "}
                                                     <span
-                                                        id={`secondDay-${id}`}
+                                                        ref={(el) => (partRefs.current.secondDay = el)}
                                                         className={cn(
                                                             "date-part",
                                                             highlightedPart === "secondDay" &&
@@ -456,7 +445,7 @@ export const CalendarDatePicker = forwardRef(
                                                         {formatWithTz(date.to, "dd")}
                                                     </span>{" "}
                                                     <span
-                                                        id={`secondMonth-${id}`}
+                                                        ref={(el) => (partRefs.current.secondMonth = el)}
                                                         className={cn(
                                                             "date-part",
                                                             highlightedPart === "secondMonth" &&
@@ -469,7 +458,7 @@ export const CalendarDatePicker = forwardRef(
                                                     </span>
                                                     ,{" "}
                                                     <span
-                                                        id={`secondYear-${id}`}
+                                                        ref={(el) => (partRefs.current.secondYear = el)}
                                                         className={cn(
                                                             "date-part",
                                                             highlightedPart === "secondYear" &&
@@ -529,6 +518,7 @@ export const CalendarDatePicker = forwardRef(
                     </PopoverTrigger>
                     {isPopoverOpen && (
                         <PopoverContent
+                            aria-label={labels.selectDate}
                             className={cn(
                                 "w-auto bg-white rounded-lg shadow-lg p-2 z-50", // bg + styling
                                 "border border-gray-200", // optional border
@@ -581,7 +571,7 @@ export const CalendarDatePicker = forwardRef(
                                                     monthFrom ? String(monthFrom.getMonth()) : undefined
                                                 }
                                             >
-                                                <SelectTrigger className="hidden sm:flex w-[122px] focus:ring-0 focus:ring-offset-0 font-medium hover:bg-accent hover:text-accent-foreground">
+                                                <SelectTrigger aria-label={labels.month} className="hidden sm:flex w-[122px] focus:ring-0 focus:ring-offset-0 font-medium hover:bg-accent hover:text-accent-foreground">
                                                     <SelectValue placeholder={labels.month} />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -599,7 +589,7 @@ export const CalendarDatePicker = forwardRef(
                                                 }}
                                                 value={yearFrom ? yearFrom.toString() : undefined}
                                             >
-                                                <SelectTrigger className="hidden sm:flex w-[122px] focus:ring-0 focus:ring-offset-0 font-medium hover:bg-accent hover:text-accent-foreground">
+                                                <SelectTrigger aria-label={labels.year} className="hidden sm:flex w-[122px] focus:ring-0 focus:ring-offset-0 font-medium hover:bg-accent hover:text-accent-foreground">
                                                     <SelectValue placeholder={labels.year} />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -622,7 +612,7 @@ export const CalendarDatePicker = forwardRef(
                                                         monthTo ? String(monthTo.getMonth()) : undefined
                                                     }
                                                 >
-                                                    <SelectTrigger className="hidden sm:flex w-[122px] focus:ring-0 focus:ring-offset-0 font-medium hover:bg-accent hover:text-accent-foreground">
+                                                    <SelectTrigger aria-label={labels.month} className="hidden sm:flex w-[122px] focus:ring-0 focus:ring-offset-0 font-medium hover:bg-accent hover:text-accent-foreground">
                                                         <SelectValue placeholder={labels.month} />
                                                     </SelectTrigger>
                                                     <SelectContent>
@@ -640,7 +630,7 @@ export const CalendarDatePicker = forwardRef(
                                                     }}
                                                     value={yearTo ? yearTo.toString() : undefined}
                                                 >
-                                                    <SelectTrigger className="hidden sm:flex w-[122px] focus:ring-0 focus:ring-offset-0 font-medium hover:bg-accent hover:text-accent-foreground">
+                                                    <SelectTrigger aria-label={labels.year} className="hidden sm:flex w-[122px] focus:ring-0 focus:ring-offset-0 font-medium hover:bg-accent hover:text-accent-foreground">
                                                         <SelectValue placeholder={labels.year} />
                                                     </SelectTrigger>
                                                     <SelectContent>

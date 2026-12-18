@@ -77,8 +77,8 @@ const ChatMessage = ({
       <div className="flex flex-col border-b border-gray-200">
         <div className="flex items-center justify-between px-4 py-3">
           <div>
-            <h2 className="text-xl font-semibold text-gray-900">{chatTitle}</h2>
-            <p className="text-xs text-gray-500">{chatSubtitle}</p>
+            {chatTitle && <h2 className="text-xl font-semibold text-gray-900">{chatTitle}</h2>}
+            {chatSubtitle && <p className="text-xs text-gray-500">{chatSubtitle}</p>}
           </div>
           <X className="size-4 text-gray-400 cursor-pointer" />
         </div>
@@ -87,7 +87,7 @@ const ChatMessage = ({
         {showTabs && (
           <div className="px-4 my-2">
             <div className="flex items-center gap-0.5 bg-gray-100 p-1 rounded-lg w-full">
-              <button
+              <button type="button"
                 onClick={() => setActiveTab('chat')}
                 className={clsx(
                   'flex-1 px-4 py-1.5 text-sm font-medium rounded-md transition-all',
@@ -99,7 +99,7 @@ const ChatMessage = ({
                 {labels.messages}
               </button>
 
-              <button
+              <button type="button"
                 onClick={() => setActiveTab('participants')}
                 className={clsx(
                   'flex-1 px-4 py-1.5 text-sm font-medium rounded-md transition-all flex items-center justify-center gap-1',

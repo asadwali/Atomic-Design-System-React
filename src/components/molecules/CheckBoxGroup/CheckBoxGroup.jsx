@@ -1,5 +1,7 @@
 import clsx from "clsx";
-import { useEffect, useRef } from "react";
+import { forwardRef } from "react";
+import { useCheckedInput } from "../../../lib/useCheckedInput";
+import { useFieldIds } from "../../../lib/useFieldIds";
 import Avatar from "../../atoms/Avatar/Avatar";
 
 const sizeStyles = {
@@ -55,7 +57,13 @@ const variantStyles = {
   },
 };
 
-const CheckBoxGroup = ({
+/**
+ * Selectable card with a checkbox or radio. Controlled (`checked`) or
+ * uncontrolled (`defaultChecked`). `ref` and extra props (name, value,
+ * required, onBlur, aria-*) go to the native input; `onChange` receives the
+ * native event, so react-hook-form `register` works.
+ */
+const CheckBoxGroup = forwardRef(({
   id,
   type = "checkbox", // ✅ supports "checkbox" and "radio"
   label,
@@ -66,30 +74,32 @@ const CheckBoxGroup = ({
   image,
   checkboxPosition = "right",
   mediaPosition = "left",
-  checked = false,
+  checked,
+  defaultChecked,
   indeterminate = false,
   onChange,
   disabled = false,
   size = "md",
   variant = "primary",
   squareCheckbox = false,
-  className, 
-  ...props 
-}) => {
-  const inputRef = useRef();
-
-  useEffect(() => {
-    if (inputRef.current && type === "checkbox") {
-      inputRef.current.indeterminate = indeterminate;
-    }
-  }, [indeterminate, type]);
+  className,
+  ...rest
+}, ref) => {
+  const { inputId } = useFieldIds(id);
+  const { isChecked, inputProps } = useCheckedInput({
+    checked,
+    defaultChecked,
+    onChange,
+    indeterminate: type === "checkbox" && indeterminate,
+    ref,
+  });
 
   // card styles
   const cardClasses = clsx(
     "w-full flex items-start justify-between p-4 rounded-lg border transition-colors outline outline-1",
-    !checked && !indeterminate && "bg-white",
+    !isChecked && !indeterminate && "bg-white",
     "outline-gray-200",
-    checked && variantStyles[variant].cardChecked,
+    isChecked && variantStyles[variant].cardChecked,
     indeterminate && type === "checkbox" && variantStyles[variant].indeterminate,
     !disabled && variantStyles[variant].hover,
     !disabled && variantStyles[variant].focus,
@@ -104,7 +114,7 @@ const CheckBoxGroup = ({
     type === "radio" ? radioStyles[size].control : sizeStyles[size].control,
     "relative flex items-center justify-center transition-colors border outline outline-1",
     "outline-gray-200 bg-white",
-    checked && variantStyles[variant].controlChecked,
+    isChecked && variantStyles[variant].controlChecked,
     type === "checkbox" && indeterminate && variantStyles[variant].indeterminate,
     !disabled && variantStyles[variant].hover,
     !disabled && variantStyles[variant].focus,
@@ -123,7 +133,7 @@ const CheckBoxGroup = ({
     innerMark = indeterminate ? (
       <div className="w-2 h-0.5 bg-current" />
     ) : (
-      checked && (
+      isChecked && (
         <svg
           className={clsx(sizeStyles[size].tick, variantStyles[variant].tick)}
           viewBox="0 0 24 24"
@@ -139,7 +149,7 @@ const CheckBoxGroup = ({
     );
   } else if (type === "radio") {
     innerMark =
-      checked && (
+      isChecked && (
         <svg
           className={clsx(
             radioStyles[size].icon,
@@ -162,21 +172,18 @@ const CheckBoxGroup = ({
   ) : null;
 
   return (
-    <label htmlFor={id} className="block group">
-      {/* Hidden input */}
+    <label htmlFor={inputId} className="block group">
       <input
-        ref={inputRef}
         type={type}
-        id={id}
+        id={inputId}
         name={name}
-        checked={checked}
-        onChange={onChange}
         disabled={disabled}
         className="peer sr-only"
+        {...rest}
+        {...inputProps}
       />
 
-      {/* ✅ root card div with className + props */}
-      <div className={cardClasses} {...props}>
+      <div className={cardClasses}>
         {/* Left section */}
         <div className="flex gap-3 items-start">
           {checkboxPosition === "left" && (
@@ -190,7 +197,7 @@ const CheckBoxGroup = ({
               <span
                 className={clsx(
                   sizeStyles[size].label,
-                  checked && variantStyles[variant].labelChecked
+                  isChecked && variantStyles[variant].labelChecked
                 )}
               >
                 {label}
@@ -199,7 +206,7 @@ const CheckBoxGroup = ({
                 <span
                   className={clsx(
                     sizeStyles[size].helperLabel,
-                    checked && variantStyles[variant].helperLabelChecked
+                    isChecked && variantStyles[variant].helperLabelChecked
                   )}
                 >
                   {helperLabel}
@@ -210,7 +217,7 @@ const CheckBoxGroup = ({
               <span
                 className={clsx(
                   sizeStyles[size].description,
-                  checked && variantStyles[variant].descriptionChecked
+                  isChecked && variantStyles[variant].descriptionChecked
                 )}
               >
                 {description}
@@ -229,6 +236,8 @@ const CheckBoxGroup = ({
       </div>
     </label>
   );
-};
+});
+
+CheckBoxGroup.displayName = "CheckBoxGroup";
 
 export default CheckBoxGroup;

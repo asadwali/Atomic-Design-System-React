@@ -25,3 +25,7 @@ dist-ssr
 
 *storybook.log
 storybook-static
+
+# npm pack output and generated CommonJS types
+*.tgz
+types/index.d.cts

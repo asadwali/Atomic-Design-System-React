@@ -24,6 +24,12 @@ Contributions are welcome! Fork the repo, make your changes, and open a pull req
 npm install react-atomic-design-system react react-dom
 ```
 
+Using `DataTableGrid`? It is built on TanStack Table v8, which is a peer dependency so your app and the library share one copy:
+
+```bash
+npm install @tanstack/react-table@^8.21.0
+```
+
 ## Usage
 
 Import the stylesheet once, anywhere near the root of your app (e.g. `main.jsx` / `App.jsx` / `layout.jsx`):
@@ -48,9 +54,26 @@ function Example() {
 
 The stylesheet is fully pre-compiled, so no Tailwind configuration is required in your project — it works in plain Vite/CRA apps as well as Next.js.
 
+### Which stylesheet?
+
+| File | Contains | Use when |
+| --- | --- | --- |
+| `react-atomic-design-system/style.css` | Tailwind v4 reset (preflight) + theme variables + utilities | Your app uses Tailwind v4, or has no CSS of its own yet. |
+| `react-atomic-design-system/style-no-reset.css` | Theme variables + utilities, **no reset** | Your app uses plain CSS, MUI, Bootstrap, Tailwind v3, or its own reset. |
+
+Things to know about both files:
+
+- `style.css` includes Tailwind's global reset (`*{margin:0;padding:0;border:0 solid}`, unstyled headings, lists and buttons). It applies to the **whole page**, not only library components. Use `style-no-reset.css` if that would restyle your app.
+- Class names are unprefixed Tailwind utilities (`flex`, `rounded-md`, ...) and theme values are global CSS variables (`--color-primary`, `--spacing`, ...). They can collide with a host app's own classes and variables of the same name.
+- Everything is inside CSS cascade layers (`@layer theme, base, utilities`). **Any unlayered CSS in your app wins** over layered CSS. In a Tailwind v3 app (unlayered), utilities whose meaning changed in v4 (`rounded`, `rounded-sm`, `shadow`, `shadow-sm`, `outline-none`) take your app's values. To keep the library's values, import the stylesheet after yours, or put your own CSS in a layer too.
+
+### Bundle size
+
+The package ships one file per component (`dist/esm/**.mjs`, `dist/cjs/**.cjs`) with `"sideEffects": ["**/*.css"]`, so bundlers drop the components you don't import: `import { Button }` alone adds about 1 KB gzipped. Source maps are included.
+
 ## TypeScript
 
-The package ships its own declarations (`types/index.d.ts`, wired up through `"types"` in `package.json`). They contain no `any`. The generic components `DataTable<T>` and `DataTableGrid<T>` type their rows, and `DataTableGrid` columns use TanStack's `ColumnDef<T>`.
+The package ships its own declarations: `types/index.d.ts` for ESM and `types/index.d.cts` for CommonJS, wired up through conditional `exports`. Form components (`Button`, `Input`, `Textarea`, `Toggle`, `CheckBoxGroup`, `ComboboxDropdown`, ...) are typed as `forwardRef` components, so `ref` is typed with the right element. The generic components `DataTable<T>` and `DataTableGrid<T>` type their rows: `DataTable` column `accessor`s must be keys of `T` (use `{ id, header, render }` for computed columns), and `DataTableGrid` columns are TanStack v8 `ColumnDef<T, any>` (exported as `GridColumnDef<T>`), so `createColumnHelper<T>()` columns can be passed directly.
 
 ```tsx
 import { DataTable } from 'react-atomic-design-system';
@@ -93,15 +116,42 @@ import { LabelsProvider } from 'react-atomic-design-system';
 
 ## Accessibility
 
-- **Modal** is built on Radix Dialog: `role="dialog"`, `aria-modal`, `aria-labelledby` (title) / `aria-describedby` (description), focus trap, Escape to close, focus restored on close.
+- **Modal** is built on Radix Dialog: `role="dialog"`, `aria-modal="true"`, `aria-labelledby` (title) / `aria-describedby` (description), focus trap, Escape to close. On close, focus returns to the element that was focused when the modal opened (usually your trigger button).
 - **Tabs** follow the WAI-ARIA tabs pattern: `role="tablist"` / `role="tab"`, `aria-selected`, `aria-controls`, roving `tabindex`, and Arrow / Home / End keys. Pair each tab with a `TabPanel`.
 - **Tooltip** renders `role="tooltip"`, links it to the trigger with `aria-describedby`, opens on hover **and** keyboard focus, and closes on Escape.
 - **Toast** uses `role="alert"` for errors and warnings and `role="status"` otherwise.
-- **Icon-only buttons** (pagination arrows, table actions, chat, navbar) get their accessible names from props or labels.
+- **Icon-only buttons** (pagination arrows, table actions, chat, navbar, badge close, avatar group add/more) get their accessible names from props or labels. In development, `Button` warns when it is icon-only and has no `aria-label` / `aria-labelledby`.
+- **Form fields** (`Input`, `Textarea`, `InputWithDropDown`, `OTPInput`, checkbox cards, `Toggle`) link their label with `htmlFor`, set `aria-invalid` on error and point `aria-describedby` at the error or helper text. Errors use `role="alert"`.
+- **DropdownSelect** follows the WAI-ARIA select-only combobox pattern and **ComboboxDropdown** the editable combobox pattern (`role="combobox"` / `listbox` / `option`, `aria-activedescendant`, Arrow / Home / End / Enter / Escape and type-ahead).
+- **Dropdowns** is a `role="menu"` with `menuitem` / `menuitemcheckbox` items, roving focus and Arrow / Home / End keys; Escape calls `onClose`.
+- **OTPInput** is a named `role="group"`, each box has an `aria-label` ("Digit 1 of 6"), pasting a code fills every box, and the first box has `autoComplete="one-time-code"` for SMS autofill.
+- **Buttons never submit forms by accident**: every internal button has `type="button"`, and so does `Button` unless you pass `type="submit"`.
 
 ## Theming
 
 No component reads or writes the DOM to switch themes. Components use Tailwind `dark:` classes and leave setting the `dark` class to your app's own theming method. `Navbar` only renders a theme button when you pass `onThemeToggle`, and passes the requested theme to it.
+
+## Migrating from 0.4.x
+
+0.5.0 fixes form, keyboard and React 18 bugs. A few fixes change behaviour; check these when you upgrade (full list in [CHANGELOG.md](./CHANGELOG.md)):
+
+- **Button** now defaults to `type="button"`. Pass `type="submit"` to submit a form.
+- **Install `@tanstack/react-table` v8** yourself if you use `DataTableGrid`: it moved from `dependencies` to `peerDependencies`.
+- **Stylesheet**: unchanged by default; a new `style-no-reset.css` leaves out Tailwind's reset (see [Which stylesheet?](#which-stylesheet)).
+- **Checkbox cards** (`CheckBoxGroup`, `CardCheckboxWithHeader`, `PaymentCheckBoxCard`): they now work uncontrolled (`defaultChecked`) as well as controlled (`checked` + `onChange`). Extra props (`...rest`) such as `name`, `value`, `required` and `onBlur` now go to the native `<input>`, **not** the card wrapper; `className` still styles the card. The `ref` points at the input, so `react-hook-form`'s `register()` works.
+- **Badge**: pass `onClose` to handle the close button yourself (the badge then stays rendered and your app removes it). Without `onClose` it still hides itself.
+- **AvatarGroup**: `avatars` accepts `{ name, imageUrl }` objects. Strings still work, but only strings starting with `http:`, `https:`, `data:`, `blob:` or `/` are treated as image URLs (names such as `"J. Doe"` used to render as broken images). New: `onMoreClick`, `addLabel`, `moreLabel`.
+- **ComboboxDropdown**: new `value`, `onChange(item)`, `name`, `id`, `onBlur`, `required`. The inner search box (`searchable`) and the never-used `showSecondaryText` / `showRightAvatar` props were removed; the input itself filters.
+- **DropdownSelect**: new `value`, `name`, `id`, `onBlur`, `required`, `clearable`, `clearLabel`. The trigger is a `role="combobox"` button; the clear "X" is a separate button.
+- **Dropdowns**: rendered as a `role="menu"` with `<button>` items; new `onClose`, `autoFocus`, `ariaLabel`, `ariaLabelledBy`. With `withCheckbox`, the check mark is drawn rather than being a nested `CheckBox`.
+- **Input**: the unused `as` prop was removed; `fixedRightText` now renders.
+- **InputWithDropDown**: `dropdown` accepts `value`, `defaultValue`, `onChange(value)` and `label` (the select's accessible name, default `labels.unit`). `...rest` goes to the text input.
+- **Textarea**: all native props (`onBlur`, `maxLength`, `defaultValue`, `required`, `aria-*`, ...) and `ref` reach the `<textarea>`. Its id comes from `id` (or is generated), not from `name`. No forced empty `placeholder`.
+- **Modal**: now sets `aria-modal="true"` and returns focus to the previously focused element on close.
+- **CalendarDatePicker**: the trigger id is generated (or comes from `id`) instead of the hardcoded `"date"`; the source file was renamed `RangeCalendar.jsx`.
+- **OTPInput**: new `id` prop; see Accessibility for paste and autofill.
+- **New labels**: `add`, `clear`, `morePeople(count)`, `unit`, `otpDigit(index, length)` and `verificationCode`.
+- **Package layout**: `main` / `module` now point at `dist/cjs/index.cjs` / `dist/esm/index.mjs`. Import from `react-atomic-design-system` (not from `dist/...` paths) and nothing changes for you.
 
 ## Migrating from 0.3.x
 
@@ -192,7 +242,9 @@ import { Badge } from 'react-atomic-design-system';
 | dotRight | bool | `false` | No | Renders a small filled dot after the content. |
 | className | string | `''` | No | Additional classes merged onto the root `<span>`. |
 | image | string | `—` | No | Image URL rendered as a small `Avatar` (`imageUrl`) at the start of the badge. |
-| closable | bool | `false` | No | Shows a close (`X`) button; clicking it hides the badge by setting internal visibility state to `false` (the badge unmounts itself, returning `null`). |
+| closable | bool | `false` | No | Shows a close (`X`) button. Without `onClose`, clicking it hides the badge internally; with `onClose`, the badge stays rendered and your handler decides. |
+| onClose | `(event) => void` | `—` | No | Called when the close button is clicked. Use it to remove the badge (e.g. a filter chip) from your state. |
+| closeLabel | string | `labels.close` | No | Accessible name of the close button. |
 | ...props | — | — | No | Any other native `<span>` attributes are spread onto the root element. |
 
 **Example**
@@ -224,7 +276,9 @@ import { Button } from 'react-atomic-design-system';
 | rightIcon | node | `—` | No | Icon rendered after the label. |
 | className | string | `''` | No | Additional classes merged onto the `<button>`. |
 | disabled | bool | `false` | No | Disables the button and applies disabled styling/cursor. |
-| ...props | — | — | No | Any other native `<button>` attributes (e.g. `onClick`, `type`) are spread onto the element. |
+| type | string | `'button'` | No | Native button type. Defaults to `button`, so it never submits a form unless you pass `type="submit"`. |
+| ref | ref | `—` | No | Forwarded to the native `<button>`. |
+| ...props | — | — | No | Any other native `<button>` attributes (e.g. `onClick`, `aria-label`) are spread onto the element. Icon-only buttons need an `aria-label`. |
 
 **Example**
 
@@ -332,7 +386,7 @@ import { CalendarDatePicker } from 'react-atomic-design-system';
 
 #### Input
 
-A labeled text input with size and color/variant styling, optional left/right icons, fixed left prefix text, and helper/error messaging below the field. Declares `PropTypes` for documentation/validation purposes.
+A labeled text input with size and color/variant styling, optional left/right icons, fixed left prefix text, and helper/error messaging below the field. The label is linked to the input, and errors set `aria-invalid` and `aria-describedby`.
 
 **Import**
 
@@ -345,18 +399,19 @@ import { Input } from 'react-atomic-design-system';
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
 | label | string | `—` | No | Label text rendered above the field. |
+| id | string | generated | No | Id of the `<input>`; the label, helper and error text are linked to it. |
 | type | string | `'text'` | No | Passed straight through as the native `<input type>`. |
-| as | string | `'input'` | No | Declared via `PropTypes.oneOf(['input', 'textarea'])`, but in this implementation it is not used to change the rendered element — the component always renders an `<input>`. |
 | size | string | `'default'` | No | Field height/padding/text size. One of `sm`, `default`, `lg`. |
 | variant | string | `'default'` | No | Color style of the field border/background/focus ring. One of `default`, `primary`, `secondary`, `destructive`. |
 | iconLeft | node | `—` | No | Icon rendered inside the field on the left; also adds left padding to the input. |
 | iconRight | node | `—` | No | Icon rendered inside the field on the right; also adds right padding to the input. |
 | error | string | `—` | No | Error message shown below the field (in place of `helperText`) and applies destructive border/ring styling to the input. |
 | fixedLeftText | string | `—` | No | Fixed prefix text (e.g. `"http://"`) rendered inside the field on the left; reserves left padding on the input for it. |
-| fixedRightText | string | `—` | No | Declared via `PropTypes` but not rendered anywhere in the current implementation — has no visible effect. |
+| fixedRightText | string | `—` | No | Fixed suffix text (e.g. `".com"`) rendered inside the field on the right. |
 | helperText | string | `—` | No | Helper text shown below the field when there is no `error`. |
 | className | string | `—` | No | Additional classes merged onto the native `<input>`. |
-| ...props | — | — | No | Any other native `<input>` attributes (e.g. `value`, `onChange`, `placeholder`, `disabled`) are spread onto the input. |
+| ref | ref | `—` | No | Forwarded to the native `<input>` (works with `react-hook-form`'s `register`). |
+| ...props | — | — | No | Any other native `<input>` attributes (e.g. `name`, `value`, `onChange`, `onBlur`, `placeholder`, `disabled`, `aria-*`) are spread onto the input. |
 
 **Example**
 
@@ -391,7 +446,8 @@ import { OTPInput } from 'react-atomic-design-system';
 | helperText | string | `—` | No | Helper text shown below the boxes when there is no `error`. |
 | error | string | `''` | No | Error message shown below the boxes; also applies red border/ring styling to every box. |
 | disabled | bool | `false` | No | Disables all digit inputs and applies disabled styling. |
-| name | string | `'otp'` | No | Used as the `htmlFor`/`id` association for the label. |
+| name | string | `'otp'` | No | Name of a hidden input carrying the full code, for plain form posts. |
+| id | string | generated | No | Base id; the label and message are linked to the group of boxes. |
 
 **Example**
 
@@ -497,9 +553,10 @@ import { Textarea } from 'react-atomic-design-system';
 
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| label | string | `—` | No | Label text rendered above the field, associated via `htmlFor`/`id` to `name`. |
-| name | string | `—` | No | Used as the `id`/`name` of the `<textarea>` and the label's `htmlFor`. |
-| placeholder | string | `''` | No | Native placeholder text. |
+| label | string | `—` | No | Label text rendered above the field, linked to the `<textarea>` with `htmlFor`. |
+| id | string | generated | No | Id of the `<textarea>` (no longer derived from `name`). |
+| name | string | `—` | No | Native `name` of the `<textarea>`. |
+| placeholder | string | `—` | No | Native placeholder text. |
 | value | string | `—` | No | Controlled value of the `<textarea>`. |
 | onChange | func | `—` | No | Change handler passed straight through to the native `<textarea>`. |
 | variant | string | `'primary'` | No | Color style of the field border/focus ring/messages. One of `primary`, `danger`. |
@@ -508,6 +565,8 @@ import { Textarea } from 'react-atomic-design-system';
 | helperText | string | `''` | No | Helper text shown below the field when there is no `error`. |
 | rows | number | `4` | No | Native `rows` attribute controlling the field's visible height. |
 | className | string | `''` | No | Additional classes merged onto the native `<textarea>`. |
+| ref | ref | `—` | No | Forwarded to the native `<textarea>` (works with `react-hook-form`'s `register`). |
+| ...props | — | — | No | Any other native `<textarea>` attributes (`onBlur`, `maxLength`, `defaultValue`, `required`, `aria-*`, ...) are spread onto it. |
 
 **Example**
 
@@ -538,12 +597,16 @@ import { AvatarGroup } from 'react-atomic-design-system';
 
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| avatars | array of string | `[]` | No | List of avatar entries. Each string is treated as an image URL if it starts with `http` or contains a `.`; otherwise it is treated as a name and rendered as initials. |
+| avatars | array of `{ name, imageUrl? }` or string | `[]` | No | Avatar entries. Objects render `imageUrl` (with `alt={name}`) or the name's initials. Strings are treated as image URLs only when they start with `http:`, `https:`, `data:`, `blob:` or `/`; any other string is a name. |
 | size | string enum: `sm`, `md`, `lg` | `'md'` | No | Controls the diameter, border thickness, and text size of each avatar. |
 | maxVisible | number | `5` | No | Maximum number of avatars shown before the rest are collapsed into a "+N" badge. |
 | showMoreButton | bool | `true` | No | When `true` and there are more avatars than `maxVisible`, shows a "+N" badge for the remaining count. |
 | showAddButton | bool | `false` | No | When `true`, renders a dashed circular button with a plus icon after the avatar stack. |
 | onAddClick | function | `() => {}` | No | Click handler for the add button. Called with no documented arguments (the raw click event). |
+| onMoreClick | `(event) => void` | `—` | No | When set, the "+N" indicator is a button that calls it (e.g. to open the full list). |
+| addLabel | string | `labels.add` | No | Accessible name of the add button. |
+| moreLabel | string | `labels.morePeople(n)` | No | Accessible name of the "+N" indicator. |
+| className | string | `—` | No | Additional classes merged onto the root element. |
 
 **Example**
 
@@ -612,6 +675,7 @@ import { BadgeGroup } from 'react-atomic-design-system';
 | buttonLabel | node | `—` | No | Text shown on the embedded button (no default: pass translated text). |
 | buttonIcon | node | `—` | No | Icon element rendered inside the embedded button. |
 | buttonIconPosition | string enum: `left`, `right` | `'right'` | No | Which side of `buttonLabel` the `buttonIcon` appears on. |
+| onButtonClick | `(event) => void` | `—` | No | Called when the embedded button is clicked. |
 
 **Example**
 
@@ -727,7 +791,7 @@ import { CheckBoxGroup } from 'react-atomic-design-system';
 
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| id | string | `—` | No | Native `id`, used as the wrapping `<label>`'s `htmlFor`. |
+| id | string | generated | No | Id of the native `<input>`; the visible label is linked to it. |
 | type | string enum: `checkbox`, `radio` | `'checkbox'` | No | Determines the native input type, the drawn control shape/icon, and whether indeterminate state applies. |
 | label | string | `—` | No | Primary label text. |
 | name | string | `—` | No | Native `name` attribute of the input. |
@@ -737,15 +801,17 @@ import { CheckBoxGroup } from 'react-atomic-design-system';
 | image | string | `—` | No | Image URL rendered via an `Avatar` (`size="xs"`) when `iconholder` is not provided. |
 | checkboxPosition | string enum: `left`, `right` | `'right'` | No | Which side of the card the check/radio control is rendered on. |
 | mediaPosition | string enum: `left`, `right` | `'left'` | No | Which side the icon/avatar media is rendered on. |
-| checked | bool | `false` | No | Whether the item is checked/selected. |
+| checked | bool | `—` | No | Controlled checked state (use with `onChange`). |
+| defaultChecked | bool | `false` | No | Initial checked state when uncontrolled. |
 | indeterminate | bool | `false` | No | For `type="checkbox"`, renders a dash mark and indeterminate styling; also sets the native DOM `indeterminate` property. |
-| onChange | function | `—` | No | Native `onChange` handler for the hidden input. |
+| onChange | `(event) => void` | `—` | No | Native `onChange` handler; read `event.target.checked`. |
 | disabled | bool | `false` | No | Disables the card and greys it out. |
 | size | string enum: `sm`, `md` | `'md'` | No | Controls control/label/description sizing. |
 | variant | string enum: `primary`, `secondary` | `'primary'` | No | Controls the checked color scheme (violet vs. gray). |
 | squareCheckbox | bool | `false` | No | For `type="checkbox"`, renders a square/rounded control instead of a circular one. |
 | className | string | `—` | No | Additional classes merged onto the card `<div>`. |
-| ...props | object | `—` | No | Any other native HTML attributes are passed through to the card `<div>`. |
+| ref | ref | `—` | No | Forwarded to the native `<input>` (works with `react-hook-form`'s `register`). |
+| ...props | object | `—` | No | Any other native `<input>` attributes (`name`, `value`, `required`, `onBlur`, `aria-*`, ...) are passed to the input. |
 
 **Example**
 
@@ -775,7 +841,7 @@ import { CardCheckboxWithHeader } from 'react-atomic-design-system';
 
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| id | string | `—` | No | Native `id`, used as the wrapping `<label>`'s `htmlFor`. |
+| id | string | generated | No | Id of the native `<input>`; the visible label is linked to it. |
 | name | string | `—` | No | Native `name` attribute of the hidden checkbox input. |
 | title | string | `''` | No | Text shown in the header row, next to the optional `icon`. |
 | label | string | `''` | No | Main body text (rendered as a large heading-like line). |
@@ -784,15 +850,17 @@ import { CardCheckboxWithHeader } from 'react-atomic-design-system';
 | icon | node | `—` | No | Icon rendered in the header, before `title`. |
 | badge | node or string | `—` | No | If a string, rendered as `<Badge {...badgeProps}>{badge}</Badge>`; if any other node, rendered as-is. |
 | badgeProps | object | `{}` | No | Props spread onto the `Badge` atom when `badge` is a string. |
-| checked | bool | `false` | No | Whether the card is checked/selected. |
+| checked | bool | `—` | No | Controlled checked state (use with `onChange`). |
+| defaultChecked | bool | `false` | No | Initial checked state when uncontrolled. |
 | indeterminate | bool | `false` | No | Renders a dash mark instead of a check, and sets the native DOM `indeterminate` property. |
-| onChange | function | `—` | No | Native `onChange` handler for the hidden checkbox. |
+| onChange | `(event) => void` | `—` | No | Native `onChange` handler; read `event.target.checked`. |
 | disabled | bool | `false` | No | Disables the card and dims it. |
 | shape | string (Tailwind class) | `'rounded-full'` | No | Tailwind class applied to the check control's shape (e.g. `rounded-full`, `rounded-md`). |
 | size | string enum: `sm`, `md` | `'md'` | No | Controls title/label/description/icon sizing. |
 | variant | string enum: `primary`, `secondary` | `'primary'` | No | Controls the checked/header/border color scheme (violet vs. gray). |
-| className | string | `—` | No | Additional classes merged onto the outer `<label>`. |
-| ...props | object | `—` | No | Any other native HTML attributes are passed through to the outer `<label>`. |
+| className | string | `—` | No | Additional classes merged onto the card. |
+| ref | ref | `—` | No | Forwarded to the native `<input>` (works with `react-hook-form`'s `register`). |
+| ...props | object | `—` | No | Any other native `<input>` attributes (`name`, `value`, `required`, `onBlur`, `aria-*`, ...) are passed to the input. |
 
 **Example**
 
@@ -822,11 +890,12 @@ import { PaymentCheckBoxCard } from 'react-atomic-design-system';
 
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| id | string | `—` | No | Native `id`, used as the wrapping `<label>`'s `htmlFor`. |
+| id | string | generated | No | Id of the native `<input>`; the visible label is linked to it. |
 | name | string | `—` | No | Native `name` attribute of the hidden checkbox. |
-| checked | bool | `false` | No | Whether the payment method card is selected. |
+| checked | bool | `—` | No | Controlled checked state (use with `onChange`). |
+| defaultChecked | bool | `false` | No | Initial checked state when uncontrolled. |
 | indeterminate | bool | `false` | No | Renders a dash mark instead of a check, and sets the native DOM `indeterminate` property. |
-| onChange | function | `—` | No | Native `onChange` handler for the hidden checkbox. |
+| onChange | `(event) => void` | `—` | No | Native `onChange` handler; read `event.target.checked`. |
 | disabled | bool | `false` | No | Disables the card and dims it. |
 | size | string enum: `sm`, `md` | `'md'` | No | Controls control and text sizing. |
 | variant | string enum: `primary` | `'primary'` | No | Controls the checked color scheme; only `primary` is defined in `variantStyles`. |
@@ -836,9 +905,10 @@ import { PaymentCheckBoxCard } from 'react-atomic-design-system';
 | description | string | `—` | No | Description text, e.g. masked card number. |
 | helperText | string | `—` | No | Extra text shown next to the edit button (e.g. "Expires 12/26"). |
 | buttonLabel | node | `—` | No | Label of the inline action button; the button is only rendered if `helperText` or `buttonLabel` is truthy. No default. |
-| onButtonClick | function | `—` | No | Called when the inline button is clicked (the click's default is prevented so it doesn't toggle the checkbox). |
+| onButtonClick | `(event) => void` | `—` | No | Called when the inline button is clicked. The button sits outside the checkbox's label, so it never toggles the card or submits a form. |
 | className | string | `—` | No | Additional classes merged onto the card `<div>`. |
-| ...props | object | `—` | No | Any other native HTML attributes are passed through to the card `<div>`. |
+| ref | ref | `—` | No | Forwarded to the native `<input>` (works with `react-hook-form`'s `register`). |
+| ...props | object | `—` | No | Any other native `<input>` attributes (`name`, `value`, `required`, `onBlur`, `aria-*`, ...) are passed to the input. |
 
 **Example**
 
@@ -868,13 +938,17 @@ import { ComboboxDropdown } from 'react-atomic-design-system';
 
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| label | string | `''` | No | Label text shown above the combobox. |
+| label | string | `''` | No | Label text shown above the combobox, linked to the input. |
+| id | string | generated | No | Id of the input. |
+| name | string | `—` | No | Name of a hidden input carrying the selected item's `name`, for plain form posts. |
+| value | object or `null` | `—` | No | Controlled selected item. |
+| onChange | `(item) => void` | `—` | No | Called with the selected item. |
+| onBlur | `(event) => void` | `—` | No | Called when focus leaves the component. |
+| required | bool | `false` | No | Marks the input as required. |
 | placeholder | string | `labels.selectPlaceholder` | No | Placeholder text for the input. |
-| searchPlaceholder | string | `labels.searchPlaceholder` | No | Placeholder / accessible name of the search box. |
+| searchPlaceholder | string | `labels.searchPlaceholder` | No | Fallback placeholder when `placeholder` is not set. |
 | noResultsText | node | `labels.noResults` | No | Shown when the search matches nothing. |
 | leftIcon | node | `null` | No | Icon rendered at the start of the input. |
-| showSecondaryText | bool | `true` | No | Declared but not read anywhere in the render logic (has no observable effect). |
-| showRightAvatar | bool | `true` | No | Declared but not read anywhere in the render logic (has no observable effect). |
 | items | array of object | `[]` | No | Each item: `{ name, tag, disabled, url, statusColor }`. `name`/`tag` are used for filtering and display; `url` is used as the avatar image when `variant="avatar"`; `statusColor` is a Tailwind text-color class used as the status dot color when `variant="statusIndicator"`. |
 | inputClassName | string | `''` | No | Additional classes appended to the input's container. |
 | variant | string enum: `simple`, `avatar`, `userIcon`, `statusIndicator` | `'simple'` | No | Controls what leading visual is rendered per item (`simple` renders nothing extra). |
@@ -883,8 +957,8 @@ import { ComboboxDropdown } from 'react-atomic-design-system';
 | disabledClass | string (Tailwind classes) | `'opacity-50 cursor-not-allowed'` | No | Classes applied when `disabled` is `true` or an individual item has `disabled: true`. |
 | disabled | bool | `false` | No | Disables the whole combobox. |
 | showTag | bool | `false` | No | When `true`, renders each item's `tag` next to its `name`. |
-| defaultSelected | object | `null` | No | Initial selected item, matching the `items` shape. |
-| searchable | bool | `false` | No | When `true`, shows an additional search input inside the open dropdown panel. |
+| defaultSelected | object | `null` | No | Initial selected item when uncontrolled, matching the `items` shape. |
+| ref | ref | `—` | No | Forwarded to the text input. |
 
 **Example**
 
@@ -951,7 +1025,7 @@ import { DataTableGrid } from 'react-atomic-design-system';
 | onFilterPanelSearch | `(filters) => void` | `—` | No | If set, the `FilterPanel` values are sent here instead of being applied locally. |
 | loading | bool | `false` | No | Shows a loading row (`role="status"`) and sets `aria-busy`. |
 | emptyMessage | node | `labels.noResults` | No | Shown when there are no rows. |
-| getRowId | `(row) => string` | `row.id`, else `row.email`, else JSON | No | Row id used for selection and pinning. |
+| getRowId | `(row, index) => string or number` | `row.id`, else `row.email`, else JSON | No | Row id used for selection and pinning (converted to a string). |
 | labels | object | `—` | No | Per-instance label overrides (see [Localization](#localization)). |
 
 **Example (server-side)**
@@ -994,7 +1068,7 @@ import { DataTable } from 'react-atomic-design-system';
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
 | items | array of object | `[]` | No | All rows (client mode) or the current page (server mode). |
-| columns | array of object | `[]` | No | Each item: `{ accessor, header, render }`. `render(item)` is an optional custom cell renderer. |
+| columns | array of object | `[]` | No | Each item: `{ accessor, header, render? }` where `accessor` is a row key, or `{ id, header, render }` for a computed column. `render(item)` is a custom cell renderer. |
 | selectable | bool | `false` | No | Shows a checkbox column with per-row selection and a "select all" checkbox for the current page. |
 | pageSize | number | `5` | No | Rows per page. |
 | title | node | `—` | No | Heading above the table. |
@@ -1030,7 +1104,7 @@ import { DataTable } from 'react-atomic-design-system';
 
 #### Dropdowns
 
-A generic dropdown/menu panel: a list of items with optional checkboxes, leading icons, trailing counts/shortcuts, dividers, and an optional header (string or custom node). Manages its own internal checked-state array when `withCheckbox` is used.
+A generic dropdown/menu panel: a list of items with optional checkboxes, leading icons, trailing counts/shortcuts, dividers, and an optional header (string or custom node). Manages its own internal checked-state array when `withCheckbox` is used. Rendered as a `role="menu"` with keyboard support (Arrow / Home / End / type-ahead; Escape calls `onClose`).
 
 **Import**
 
@@ -1045,11 +1119,15 @@ import { Dropdowns } from 'react-atomic-design-system';
 | items | array of object | `[]` | No | Each item: `{ label, icon, checked, count, shortcut, disabled }`. `label` is the item text; `icon` is shown when `withIcons` is true; `count` shown when `withCount` is true; `shortcut` shown when `withShortcuts` is true; `checked` seeds the initial checkbox state. |
 | withDivider | bool | `false` | No | Renders a divider `<hr>` after every 3rd item and before the last item. |
 | withIcons | bool | `false` | No | Shows each item's `icon` (if present). |
-| withCheckbox | bool | `false` | No | Shows a `CheckBox` per item; when enabled, clicking the row toggles the checkbox instead of directly firing `onSelect`. |
+| withCheckbox | bool | `false` | No | Items become `menuitemcheckbox`es with a drawn check mark; activating one toggles it instead of directly firing `onSelect`. |
 | withHeader | string or node | `''` | No | If a string, rendered as a bold header line; if any other node, rendered as-is; falsy values render no header. |
 | withShortcuts | bool | `false` | No | Shows each item's `shortcut` text on the right. |
 | withCount | bool | `false` | No | Shows each item's `count` on the right (only when `count !== undefined`). |
 | onSelect | function | `() => {}` | No | Called with the selected item object when a row is clicked (without `withCheckbox`), or with `{ ...item, checked }` when a checkbox is toggled. |
+| onClose | `() => void` | `—` | No | Called when Escape is pressed inside the menu. |
+| autoFocus | bool | `false` | No | Focuses the first enabled item on mount (use when the menu opens from a button). |
+| ariaLabel | string | `—` | No | Accessible name of the menu. |
+| ariaLabelledBy | string | `—` | No | Id of an element naming the menu. |
 | className | string | `—` | No | Additional classes merged onto the root `<div>`. |
 | ...props | object | `—` | No | Any other native HTML attributes are passed through to the root `<div>`. |
 
@@ -1071,7 +1149,7 @@ import { Dropdowns } from 'react-atomic-design-system';
 
 #### DropdownSelect
 
-A single-select dropdown button: click to open a list of items, optionally search/filter them, select one (rendered back on the trigger), and clear the selection with an "X" icon. Each item can render as plain text, with an avatar, a generic user icon, or a status dot.
+A single-select dropdown button: click to open a list of items, optionally search/filter them, select one (rendered back on the trigger), and clear the selection with an "X" button. Follows the WAI-ARIA select-only combobox pattern (Arrow / Home / End / Enter / Space / Escape and type-ahead). Each item can render as plain text, with an avatar, a generic user icon, or a status dot.
 
 **Import**
 
@@ -1083,7 +1161,14 @@ import { DropdownSelect } from 'react-atomic-design-system';
 
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| label | string | `—` | No | Label text shown above the dropdown. |
+| label | string | `—` | No | Label text shown above the dropdown; it names the trigger. |
+| id | string | generated | No | Id of the trigger button. |
+| name | string | `—` | No | Name of a hidden input carrying the selected item's `name`, for plain form posts. |
+| value | object or `null` | `—` | No | Controlled selected item. |
+| onBlur | `(event) => void` | `—` | No | Called when focus leaves the component. |
+| required | bool | `false` | No | Sets `aria-required` on the trigger and `required` on the hidden input. |
+| clearable | bool | `true` | No | Shows the clear button when an item is selected. |
+| clearLabel | string | `labels.clear` | No | Accessible name of the clear button. |
 | items | array of object | `[]` | No | Each item: `{ name, tag, disabled, url, statusColor }`, same shape as `ComboboxDropdown`. |
 | variant | string enum: `default`, `primary`, `secondary`, `destructive` | `'primary'` | No | Controls the trigger button's border/focus color scheme. |
 | type | string enum: `avatar`, `userIcon`, `statusIndicator` (or `''`) | `''` | No | Controls the leading visual rendered for the selected item and each list item. |
@@ -1093,7 +1178,8 @@ import { DropdownSelect } from 'react-atomic-design-system';
 | noResultsText | node | `labels.noResults` | No | Shown when the search matches nothing. |
 | placeholderIcon | node | `<Search className="size-5" />` | No | Icon shown next to the placeholder text when `showPlaceholderIcon` is `true`. |
 | showPlaceholderIcon | bool | `false` | No | Whether to show `placeholderIcon` next to the placeholder. |
-| defaultSelected | object | `null` | No | Initial selected item. |
+| defaultSelected | object | `null` | No | Initial selected item when uncontrolled (also restored on form reset). |
+| ref | ref | `—` | No | Forwarded to the trigger `<button>`. |
 | disabled | bool | `false` | No | Disables opening the dropdown. |
 | disabledClass | string (Tailwind classes) | `'opacity-50 cursor-not-allowed'` | No | Classes applied to the trigger when `disabled`, and to individual list items with `disabled: true`. |
 | className | string | `''` | No | Additional classes appended to the root wrapper's class string. |
@@ -1127,20 +1213,23 @@ import { InputWithDropDown } from 'react-atomic-design-system';
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
 | label | string | `—` | No | Label text shown above the field. |
-| name | string | `—` | Yes | Native `name`/`id` for the text input (declared required via PropTypes). |
+| name | string | `—` | No | Native `name` of the text input. |
+| id | string | generated | No | Id of the text input; the label, helper and error text are linked to it. |
 | type | string | `'text'` | No | Native input `type` (e.g. `text`, `number`, `email`). |
 | placeholder | string | `—` | No | Native input placeholder. |
 | value | string | `—` | No | Controlled input value. |
 | onChange | function | `—` | No | Native `onChange` handler. |
 | leftIcon | node | `—` | No | Icon rendered before the input (and before an attached dropdown, if the dropdown has no `rightIcon`). |
 | rightIcon | node | `—` | No | Icon rendered after the input. When both `dropdown` and `rightIcon` are set, the dropdown is placed on the left instead. |
-| dropdown | object | `—` | No | Shape: `{ name, defaultValue, options }` where `options` is an array of strings rendered as `<option>`s. Renders an attached native `<select>` on the left (if `rightIcon` is also set) or the right (otherwise). |
+| dropdown | object | `—` | No | Shape: `{ options, name?, value?, defaultValue?, onChange?(value), label? }` where `options` is an array of strings rendered as `<option>`s, `value`/`onChange` make the select controlled, and `label` is its accessible name (default `labels.unit`). Renders an attached native `<select>` on the left (if `rightIcon` is also set) or the right (otherwise). |
 | error | string | `—` | No | Error message shown below the field; also applies destructive border/ring styling. |
 | helperText | string | `—` | No | Helper text shown below the field when there is no `error`. |
 | className | string | `—` | No | Additional classes merged onto the root wrapper. |
 | disabled | bool | `false` | No | Disables the input, the attached dropdown, and dims the field. |
 | size | string enum: `sm`, `default`, `lg` | `'default'` | No | Controls field height, padding, and text size. |
 | variant | string enum: `default`, `primary`, `secondary`, `destructive` | `'default'` | No | Controls the field's background/border/focus color scheme. |
+| ref | ref | `—` | No | Forwarded to the text `<input>`. |
+| ...props | — | — | No | Any other native `<input>` attributes (`onBlur`, `required`, `aria-*`, ...) are spread onto the text input. |
 
 Declares PropTypes matching the table above (`name` and `dropdown.name`/`dropdown.options` are marked required).
 
@@ -1383,7 +1472,8 @@ import { SocialMediaButton } from 'react-atomic-design-system';
 | onClick | function | `—` | No | Native click handler. |
 | disabled | bool | `false` | No | Disables the button and dims it. |
 | className | string | `''` | No | Additional classes merged onto the `<button>`. |
-| ...props | object | `—` | No | Any other native HTML button attributes are passed through to the `<button>`. |
+| ref | ref | `—` | No | Forwarded to the `<button>`. |
+| ...props | object | `—` | No | Any other native HTML button attributes are passed through to the `<button>`. When `showLabel` is `false`, `label` becomes the button's `aria-label`. |
 
 **Example**
 
@@ -1555,6 +1645,7 @@ import { Toggle } from 'react-atomic-design-system';
 | id | string | `—` | No | Native `id` attribute. |
 | defaultChecked | bool | `—` | No | Initial checked state for uncontrolled usage. |
 | className | string | `—` | No | Additional classes merged onto the root `<label>`. |
+| ref | ref | `—` | No | Forwarded to the underlying `<input type="checkbox" role="switch">` (works with `react-hook-form`'s `register`). |
 | ...props | object | `—` | No | Any other native HTML attributes are passed through to the underlying `<input type="checkbox">`. |
 
 **Example**
@@ -1605,8 +1696,9 @@ import { Tooltip } from 'react-atomic-design-system';
 | --- | --- |
 | `react` | `^18.0.0 \|\| ^19.0.0` |
 | `react-dom` | `^18.0.0 \|\| ^19.0.0` |
+| `@tanstack/react-table` | `^8.21.0` (needed for `DataTableGrid`) |
 
-All other runtime dependencies (Radix UI, Lucide icons, date-fns, etc.) are installed automatically.
+All other runtime dependencies (Radix UI, Lucide icons, date-fns, etc.) are installed automatically. Node 18 or newer is required to build.
 
 ## License
 

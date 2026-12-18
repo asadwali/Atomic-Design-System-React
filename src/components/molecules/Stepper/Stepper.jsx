@@ -1,6 +1,5 @@
 import { useLabels } from '../../../lib/labels';
 import { CheckCircleIcon } from '@heroicons/react/24/solid'
-import PropTypes from 'prop-types'
 
 const Stepper = ({ steps, ariaLabel }) => {
   const labels = useLabels();
@@ -68,19 +67,6 @@ const Stepper = ({ steps, ariaLabel }) => {
       </ol>
     </nav>
   )
-}
-
-// Optional: Add PropTypes for validation
-Stepper.propTypes = {
-  steps: PropTypes.arrayOf(
-    PropTypes.shape({
-      id: PropTypes.number.isRequired,
-      label: PropTypes.string.isRequired,
-      description: PropTypes.string,
-      href: PropTypes.string,
-      status: PropTypes.oneOf(['done', 'active', 'inactive']),
-    })
-  ).isRequired,
 }
 
 export default Stepper

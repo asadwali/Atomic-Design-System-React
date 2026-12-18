@@ -1,4 +1,6 @@
 import clsx from "clsx";
+import { forwardRef } from "react";
+import { describedBy, useFieldIds } from "../../../lib/useFieldIds";
 
 const VARIANT_CLASSES = {
   primary: {
@@ -17,26 +19,31 @@ const VARIANT_CLASSES = {
   },
 };
 
-const Textarea = ({
+/**
+ * Textarea with label, helper text and error.
+ * Forwards `ref` and every native <textarea> attribute (works with
+ * react-hook-form `register`, `defaultValue`, `required`, `maxLength`, …).
+ */
+const Textarea = forwardRef(({
   label,
-  name,
-  placeholder = "",
-  value,
-  onChange,
+  id,
   variant = "primary",
   disabled = false,
-  error = "",
-  helperText = "",
+  error,
+  helperText,
   rows = 4,
   className = "",
-}) => {
+  "aria-describedby": ariaDescribedBy,
+  ...rest
+}, ref) => {
   const styles = VARIANT_CLASSES[variant] || VARIANT_CLASSES.primary;
+  const { inputId, helperId, errorId } = useFieldIds(id);
 
   return (
     <div className="w-full">
       {label && (
         <label
-          htmlFor={name}
+          htmlFor={inputId}
           className={clsx("mb-1 block text-sm font-medium", styles.label)}
         >
           {label}
@@ -44,13 +51,12 @@ const Textarea = ({
       )}
 
       <textarea
-        id={name}
-        name={name}
-        value={value}
-        onChange={onChange}
-        placeholder={placeholder}
+        ref={ref}
+        id={inputId}
         rows={rows}
         disabled={disabled}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy({ error, helperText, errorId, helperId }, ariaDescribedBy)}
         className={clsx(
           "block w-full rounded-md border shadow-sm sm:text-sm",
           "transition-colors focus:outline-none focus:ring-2",
@@ -62,15 +68,18 @@ const Textarea = ({
           },
           className
         )}
+        {...rest}
       />
 
       {error ? (
-        <p className={clsx("mt-1 text-sm", styles.error)}>{error}</p>
+        <p id={errorId} role="alert" className={clsx("mt-1 text-sm", styles.error)}>{error}</p>
       ) : helperText ? (
-        <p className={clsx("mt-1 text-sm", styles.helper)}>{helperText}</p>
+        <p id={helperId} className={clsx("mt-1 text-sm", styles.helper)}>{helperText}</p>
       ) : null}
     </div>
   );
-};
+});
+
+Textarea.displayName = "Textarea";
 
 export default Textarea;

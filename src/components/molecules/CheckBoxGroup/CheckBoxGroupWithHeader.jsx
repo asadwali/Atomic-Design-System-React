@@ -1,26 +1,28 @@
 import clsx from "clsx";
-import { useEffect, useRef } from "react";
+import { forwardRef } from "react";
+import { useCheckedInput } from "../../../lib/useCheckedInput";
+import { useFieldIds } from "../../../lib/useFieldIds";
 import Badge from "../../atoms/Badges/Badges";
 
-const sizeStyles = { 
-    sm: { 
-        tick: 'size-2', 
-        control: 'size-4', 
-        title: "text-lg text-gray-700 font-medium", 
-        helperLabel: "text-sm text-gray-600 font-normal", 
-        label: 'text-3xl text-gray-700 font-medium', 
-        description: 'text-sm text-gray-600 font-normal', 
-        icon: 'size-4', 
-    }, 
-    md: { 
-        tick: 'size-3', 
-        control: 'size-5', 
-        title: 'text-lg text-gray-700 font-medium', 
-        helperLabel: "text-sm text-gray-600 font-normal", 
-        label: 'text-3xl text-gray-700 font-medium', 
-        description: 'text-sm text-gray-600 font-normal', 
-        icon: 'size-5', 
-    }, 
+const sizeStyles = {
+    sm: {
+        tick: 'size-2',
+        control: 'size-4',
+        title: "text-lg text-gray-700 font-medium",
+        helperLabel: "text-sm text-gray-600 font-normal",
+        label: 'text-3xl text-gray-700 font-medium',
+        description: 'text-sm text-gray-600 font-normal',
+        icon: 'size-4',
+    },
+    md: {
+        tick: 'size-3',
+        control: 'size-5',
+        title: 'text-lg text-gray-700 font-medium',
+        helperLabel: "text-sm text-gray-600 font-normal",
+        label: 'text-3xl text-gray-700 font-medium',
+        description: 'text-sm text-gray-600 font-normal',
+        icon: 'size-5',
+    },
 };
 
 const variantStyles = {
@@ -46,7 +48,12 @@ const variantStyles = {
     },
 };
 
-const CardCheckboxWithHeader = ({
+/**
+ * Checkbox card with a header row. Controlled (`checked`) or uncontrolled
+ * (`defaultChecked`). `ref` and extra props go to the native input;
+ * `onChange` receives the native event.
+ */
+const CardCheckboxWithHeader = forwardRef(({
     id,
     name, // ✅ added here
     title = "",
@@ -56,7 +63,8 @@ const CardCheckboxWithHeader = ({
     icon,
     badge,
     badgeProps = {},
-    checked = false,
+    checked: checkedProp,
+    defaultChecked,
     indeterminate = false,
     onChange,
     disabled = false,
@@ -64,40 +72,38 @@ const CardCheckboxWithHeader = ({
     size = "md",
     variant = "primary",
     className,
-    ...props
-}) => {
-    const checkboxRef = useRef(null);
-
-    useEffect(() => {
-        if (checkboxRef.current) {
-            checkboxRef.current.indeterminate = indeterminate;
-        }
-    }, [indeterminate]);
+    ...rest
+}, ref) => {
+    const { inputId } = useFieldIds(id);
+    const { isChecked: checked, inputProps } = useCheckedInput({
+        checked: checkedProp,
+        defaultChecked,
+        onChange,
+        indeterminate,
+        ref,
+    });
 
     const styles = sizeStyles[size];
     const v = variantStyles[variant];
 
     return (
         <label
-            htmlFor={id}
+            htmlFor={inputId}
             className={clsx(
                 "block w-full transition-colors group relative",
                 disabled && "opacity-60 cursor-not-allowed",
                 !disabled && "cursor-pointer",
                 className
             )}
-            {...props}
         >
-            {/* Hidden checkbox */}
             <input
-                ref={checkboxRef}
                 type="checkbox"
-                id={id}
-                name={name} 
-                checked={checked}
-                onChange={onChange}
+                id={inputId}
+                name={name}
                 disabled={disabled}
                 className="peer sr-only"
+                {...rest}
+                {...inputProps}
             />
 
             {/* Outer Card */}
@@ -188,6 +194,8 @@ const CardCheckboxWithHeader = ({
             </div>
         </label>
     );
-};
+});
+
+CardCheckboxWithHeader.displayName = "CardCheckboxWithHeader";
 
 export default CardCheckboxWithHeader;

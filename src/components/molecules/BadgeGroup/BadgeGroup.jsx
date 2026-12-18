@@ -42,6 +42,7 @@ const BadgeGroup = ({
   showButton = false,
   buttonPosition = "right",
   buttonLabel,
+  onButtonClick,
   buttonIcon,
   buttonIconPosition = "right",
 }) => {
@@ -58,6 +59,8 @@ const BadgeGroup = ({
       {/* Left Button */}
       {buttonPosition === "left" && showButton && (
         <button
+          type="button"
+          onClick={onButtonClick}
           className={clsx(
             "border rounded-sm border-current border-opacity-50 hover:bg-opacity-20 transition inline-flex items-center gap-1",
             buttonClasses[size]
@@ -79,6 +82,8 @@ const BadgeGroup = ({
       {/* Right Button */}
       {buttonPosition === "right" && showButton && (
         <button
+          type="button"
+          onClick={onButtonClick}
           className={clsx(
             "border rounded-sm border-current border-opacity-50 hover:bg-opacity-20 transition inline-flex items-center gap-1",
             buttonClasses[size]

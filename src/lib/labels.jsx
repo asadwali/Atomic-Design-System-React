@@ -76,6 +76,12 @@ export const DEFAULT_LABELS = {
 
   // Misc
   close: 'Close',
+  add: 'Add',
+  clear: 'Clear selection',
+  morePeople: (count) => `${count} more`,
+  unit: 'Unit',
+  otpDigit: (index, length) => `Digit ${index} of ${length}`,
+  verificationCode: 'Verification code',
   tabs: 'Tabs',
   progress: 'Progress',
   messages: 'Messages',

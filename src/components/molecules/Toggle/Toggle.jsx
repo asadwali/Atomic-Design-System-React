@@ -1,3 +1,4 @@
+import { forwardRef } from 'react';
 import clsx from 'clsx';
 
 const SIZE_VARIANTS = {
@@ -31,7 +32,11 @@ const COLOR_CLASSES = {
   },
 };
 
-const Toggle = ({
+/**
+ * Switch built on a native checkbox (role="switch"). Forwards `ref` and every
+ * native input attribute, so react-hook-form `register` works on React 18 and 19.
+ */
+const Toggle = forwardRef(({
   label,
   description,
   color = 'primary',
@@ -44,7 +49,7 @@ const Toggle = ({
   defaultChecked,
   className,
   ...props
-}) => {
+}, ref) => {
   const colorClass = COLOR_CLASSES[color] || COLOR_CLASSES.primary;
   const sizeClass = SIZE_VARIANTS[size] || SIZE_VARIANTS.md;
 
@@ -57,7 +62,9 @@ const Toggle = ({
       )}
     >
       <input
+        ref={ref}
         type="checkbox"
+        role="switch"
         className="sr-only peer"
         checked={checked}
         defaultChecked={defaultChecked}
@@ -65,7 +72,7 @@ const Toggle = ({
         disabled={disabled}
         name={name}
         id={id}
-        {...props} // ✅ extra props
+        {...props}
       />
       <div
         className={clsx(
@@ -78,6 +85,7 @@ const Toggle = ({
           sizeClass.translate,
           "after:content-[''] after:absolute after:bg-white after:border-gray-300 after:border after:rounded-full after:transition-all rtl:peer-checked:after:-translate-x-full dark:border-gray-600"
         )}
+        aria-hidden="true"
       />
       {(label || description) && (
         <div className="flex flex-col">
@@ -87,6 +95,8 @@ const Toggle = ({
       )}
     </label>
   );
-};
+});
+
+Toggle.displayName = 'Toggle';
 
 export default Toggle;

@@ -1,3 +1,4 @@
+import { useLabels } from '../../../lib/labels';
 import clsx from "clsx";
 import { useId, useRef } from "react";
 import Badge from "../../atoms/Badges/Badges";
@@ -55,12 +56,16 @@ const Tabs = ({
     size = "md", // sm | md
     color = "primary", // primary | secondary
     className,
-    badgeComponent: BadgeComponent = Badge,
+    badgeComponent = Badge,
     ariaLabel,
     ariaLabelledBy,
     id,
     ...props
 }) => {
+    const BadgeComponent = badgeComponent;
+    const labels = useLabels();
+    // Both the mobile <select> and the tablist need a name; fall back to a generic one.
+    const listLabel = ariaLabelledBy ? ariaLabel : (ariaLabel ?? labels.tabs);
     const generatedId = useId();
     const baseId = id || generatedId;
     const tabRefs = useRef([]);
@@ -113,7 +118,7 @@ const Tabs = ({
             <div className="sm:hidden">
                 <select
                     id={`${baseId}-select`}
-                    aria-label={ariaLabel}
+                    aria-label={listLabel}
                     aria-labelledby={ariaLabelledBy}
                     className="block w-full rounded-md border-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
                     value={tabs[currentIndex]?.name}
@@ -131,7 +136,7 @@ const Tabs = ({
             <div className="hidden sm:block">
                 <div
                     role="tablist"
-                    aria-label={ariaLabel}
+                    aria-label={listLabel}
                     aria-labelledby={ariaLabelledBy}
                     aria-orientation="horizontal"
                     className="flex space-x-4 overflow-x-auto scrollbar-hide"

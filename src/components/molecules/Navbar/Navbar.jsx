@@ -30,6 +30,11 @@ const Navbar = ({
   const labels = { ...useLabels(), ...labelOverrides };
   const [open, setOpen] = useState(false);
   const dropdownWrapperRef = useRef(null);
+  const menuButtonRef = useRef(null);
+  const closeMenu = (returnFocus = true) => {
+    setOpen(false);
+    if (returnFocus) menuButtonRef.current?.focus();
+  };
   const menuId = useId();
 
   useEffect(() => {
@@ -40,7 +45,7 @@ const Navbar = ({
       }
     };
     const handleKey = (e) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') closeMenu();
     };
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleKey);
@@ -90,6 +95,7 @@ const Navbar = ({
         {user && (
           <div ref={dropdownWrapperRef} className="relative">
             <button
+              ref={menuButtonRef}
               type="button"
               className="flex items-center space-x-2 cursor-pointer"
               aria-label={labels.userMenu}
@@ -105,6 +111,9 @@ const Navbar = ({
             {open && menuItems.length > 0 && (
               <div id={menuId} className="absolute right-0 top-full">
                 <Dropdowns
+                  autoFocus
+                  ariaLabel={labels.userMenu}
+                  onClose={() => closeMenu()}
                   withHeader={
                     <AvatarWithInfo
                       size="sm"
@@ -120,7 +129,7 @@ const Navbar = ({
                   withShortcuts
                   onSelect={(item) => {
                     onMenuSelect?.(item);
-                    setOpen(false);
+                    closeMenu();
                   }}
                 />
               </div>

@@ -185,7 +185,7 @@ const DataTable = ({
                                         {columns.map((col) => (
                                             <th
                                                 scope="col"
-                                                key={col.accessor}
+                                                key={col.accessor ?? col.id}
                                                 className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900"
                                             >
                                                 {col.header}
@@ -238,7 +238,7 @@ const DataTable = ({
                                                 )}
                                                 {columns.map((col) => (
                                                     <td
-                                                        key={col.accessor}
+                                                        key={col.accessor ?? col.id}
                                                         className="whitespace-nowrap px-3 py-4 text-sm text-gray-900"
                                                     >
                                                         {col.render ? col.render(item) : item[col.accessor]}

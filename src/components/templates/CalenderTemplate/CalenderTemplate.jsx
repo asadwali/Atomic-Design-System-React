@@ -1,4 +1,4 @@
-import { CalendarDatePicker } from "../../atoms/DatePicker/RangeCalander";
+import { CalendarDatePicker } from "../../atoms/DatePicker/RangeCalendar";
 import { useState } from "react";
 
 const CalendarTemplate = () => {

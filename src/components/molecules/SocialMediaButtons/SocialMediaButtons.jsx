@@ -1,3 +1,4 @@
+import { forwardRef } from 'react';
 import clsx from 'clsx';
 
 const variantStyles = {
@@ -14,7 +15,11 @@ const sizeStyles = {
   withText: 'px-4 py-2.5',
 };
 
-const SocialMediaButton = ({
+/**
+ * Social sign-in button. When the label is visually hidden (`showLabel={false}`)
+ * it becomes the button's aria-label.
+ */
+const SocialMediaButton = forwardRef(({
   icon,
   label,
   variant = '',
@@ -23,16 +28,18 @@ const SocialMediaButton = ({
   disabled = false,
   className = '',
   ...props
-}) => {
+}, ref) => {
   const hasLabel = showLabel && label;
 
   return (
     <button
+      ref={ref}
       type="button"
+      aria-label={!hasLabel && label ? label : undefined}
       disabled={disabled}
       onClick={onClick}
       className={clsx(
-        'inline-flex items-center justify-center gap-2 rounded-lg transition-all duration-200 focus:outline-none cur',
+        'inline-flex items-center justify-center gap-2 rounded-lg transition-all duration-200 focus:outline-none',
         variantStyles[variant],
         hasLabel ? sizeStyles.withText : sizeStyles.iconOnly,
         disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
@@ -40,11 +47,12 @@ const SocialMediaButton = ({
       )}
       {...props}
     >
-      <span className="text-lg">{icon}</span>
+      <span aria-hidden="true" className="text-lg">{icon}</span>
       {hasLabel && <span className="text-base font-medium">{label}</span>}
     </button>
-
   );
-};
+});
+
+SocialMediaButton.displayName = 'SocialMediaButton';
 
 export default SocialMediaButton;

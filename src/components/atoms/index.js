@@ -3,7 +3,7 @@ export { default as Badge } from './Badges/Badges';
 export { default as Button } from './Button/Button';
 export { default as ButtonGroup } from './ButtonGroup/ButtonGroup';
 export { default as DatePicker } from './DatePicker/DatePicker';
-export { CalendarDatePicker } from './DatePicker/RangeCalander';
+export { CalendarDatePicker } from './DatePicker/RangeCalendar';
 export { default as Input } from './InputField/Input';
 export { default as OTPInput } from './OTPVerification/OTPVerification';
 export { default as CircularProgressBar } from './ProgressBar/CircularProgressBar';

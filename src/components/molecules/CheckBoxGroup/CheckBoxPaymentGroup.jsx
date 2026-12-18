@@ -1,5 +1,7 @@
 import clsx from "clsx";
-import { useEffect, useRef } from "react";
+import { forwardRef } from "react";
+import { useCheckedInput } from "../../../lib/useCheckedInput";
+import { useFieldIds } from "../../../lib/useFieldIds";
 import Button from "../../atoms/Button/Button";
 
 const sizeStyles = {
@@ -36,10 +38,17 @@ const variantStyles = {
     },
 };
 
-const PaymentCheckBoxCard = ({
+/**
+ * Payment-method checkbox card. Controlled (`checked`) or uncontrolled
+ * (`defaultChecked`). `ref` and extra props go to the native input;
+ * `onChange` receives the native event. The optional action button sits
+ * outside the <label>, so it never toggles the checkbox or submits a form.
+ */
+const PaymentCheckBoxCard = forwardRef(({
     id,
     name,
-    checked = false,
+    checked: checkedProp,
+    defaultChecked,
     indeterminate = false,
     onChange,
     disabled = false,
@@ -53,19 +62,20 @@ const PaymentCheckBoxCard = ({
     buttonLabel,
     onButtonClick,
     className,
-    ...props
-}) => {
-    const inputRef = useRef();
-
-    useEffect(() => {
-        if (inputRef.current) {
-            inputRef.current.indeterminate = indeterminate;
-        }
-    }, [indeterminate]);
+    ...rest
+}, ref) => {
+    const { inputId } = useFieldIds(id);
+    const { isChecked: checked, inputProps } = useCheckedInput({
+        checked: checkedProp,
+        defaultChecked,
+        onChange,
+        indeterminate,
+        ref,
+    });
 
     // card styles
     const cardClasses = clsx(
-        "w-full flex items-start justify-between p-4 rounded-lg border transition-colors outline outline-1",
+        "relative w-full flex items-start justify-between p-4 rounded-lg border transition-colors outline outline-1 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-violet-200",
         !checked && !indeterminate && "bg-white",
         "outline-gray-200",
         checked && variantStyles[variant].cardChecked,
@@ -97,6 +107,7 @@ const PaymentCheckBoxCard = ({
     } else if (checked) {
         innerMark = (
             <svg
+                aria-hidden="true"
                 className={clsx(sizeStyles[size].tick, variantStyles[variant].tick)}
                 viewBox="0 0 24 24"
                 fill="none"
@@ -111,25 +122,27 @@ const PaymentCheckBoxCard = ({
     }
 
     return (
-        <label htmlFor={id} className="block group">
-            {/* Hidden checkbox */}
+        <div className={clsx("group", cardClasses)}>
             <input
-                ref={inputRef}
                 type="checkbox"
-                id={id}
+                id={inputId}
                 name={name}
-                checked={checked}
-                onChange={onChange}
                 disabled={disabled}
                 className="peer sr-only"
+                {...rest}
+                {...inputProps}
             />
 
-            <div className={cardClasses} {...props}>
-                {/* Left Section */}
-                <div className="flex gap-4">
-                    {icon && <div className="shrink-0">{icon}</div>}
+            {/* Left Section */}
+            <div className="flex gap-4 flex-1">
+                {icon && (
+                    <label htmlFor={inputId} aria-hidden="true" className="shrink-0 cursor-[inherit]">
+                        {icon}
+                    </label>
+                )}
 
-                    <div className="flex flex-col">
+                <div className="flex flex-col">
+                    <label htmlFor={inputId} className="flex flex-col cursor-[inherit]">
                         {title && (
                             <span
                                 className={clsx(
@@ -150,39 +163,45 @@ const PaymentCheckBoxCard = ({
                                 {description}
                             </span>
                         )}
+                    </label>
 
-                        {(helperText || buttonLabel) && (
-                            <div className="flex items-center gap-1 mt-1">
-                                {helperText && (
-                                    <span className={clsx(
-                                        sizeStyles[size].helpertext,
-                                        checked && variantStyles[variant].helpertext
-                                    )}>{helperText}</span>
-                                )}
-                                {buttonLabel && (
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        type
-                                        className="text-violet-600"
-                                        onClick={(e) => {
-                                            e.preventDefault();
-                                            onButtonClick?.();
-                                        }}
-                                    >
-                                        {buttonLabel}
-                                    </Button>
-                                )}
-                            </div>
-                        )}
-                    </div>
+                    {(helperText || buttonLabel) && (
+                        <div className="flex items-center gap-1 mt-1">
+                            {helperText && (
+                                <span className={clsx(
+                                    sizeStyles[size].helpertext,
+                                    checked && variantStyles[variant].helpertext
+                                )}>{helperText}</span>
+                            )}
+                            {buttonLabel && (
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    type="button"
+                                    className="text-violet-600"
+                                    disabled={disabled}
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        onButtonClick?.(e);
+                                    }}
+                                >
+                                    {buttonLabel}
+                                </Button>
+                            )}
+                        </div>
+                    )}
                 </div>
-
-                {/* Right Section - Checkbox */}
-                <div className={controlClasses}>{innerMark}</div>
             </div>
-        </label>
+
+            {/* Right Section - Checkbox */}
+            <label htmlFor={inputId} aria-hidden="true" className={clsx(controlClasses, "cursor-[inherit]")}>
+                {innerMark}
+            </label>
+        </div>
     );
-};
+});
+
+PaymentCheckBoxCard.displayName = "PaymentCheckBoxCard";
 
 export default PaymentCheckBoxCard;

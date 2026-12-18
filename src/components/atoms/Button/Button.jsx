@@ -1,4 +1,6 @@
 import clsx from 'clsx';
+import { forwardRef } from 'react';
+import { isDev } from '../../../lib/dev';
 
 const variantClasses = {
   primary: 'bg-primary text-white hover:bg-violet-700 focus:ring-3 focus:ring-violet-100 focus:outline-violet-500 disabled:bg-violet-200',
@@ -28,7 +30,12 @@ const iconSizeClasses = {
   "2xl": 'text-lg',
 };
 
-const Button = ({
+/**
+ * Button. Defaults to `type="button"` so it never submits a surrounding form by
+ * accident; pass `type="submit"` explicitly for submit buttons.
+ * Icon-only buttons need an `aria-label` (or `aria-labelledby`).
+ */
+const Button = forwardRef(({
   children,
   variant = 'primary',
   size = 'lg',
@@ -36,12 +43,24 @@ const Button = ({
   rightIcon,
   className = '',
   disabled = false,
+  type = 'button',
   ...props
-}) => {
+}, ref) => {
   const isIconOnly = !children && (leftIcon || rightIcon);
+
+  if (
+    isDev &&
+    isIconOnly &&
+    !props['aria-label'] &&
+    !props['aria-labelledby']
+  ) {
+    console.warn('Button: icon-only buttons need an `aria-label` or `aria-labelledby`.');
+  }
 
   return (
     <button
+      ref={ref}
+      type={type}
       disabled={disabled}
       className={clsx(
         'rounded-sm font-medium text-center focus:outline-none flex items-center justify-center gap-2 transition-all duration-200',
@@ -55,7 +74,7 @@ const Button = ({
     >
 
       {leftIcon && (
-        <span className={clsx('inline-flex items-center', iconSizeClasses[size])}>
+        <span aria-hidden={isIconOnly || undefined} className={clsx('inline-flex items-center', iconSizeClasses[size])}>
           {leftIcon}
         </span>
       )}
@@ -63,12 +82,14 @@ const Button = ({
       {!isIconOnly && <span>{children}</span>}
 
       {rightIcon && (
-        <span className={clsx('inline-flex items-center', iconSizeClasses[size])}>
+        <span aria-hidden={isIconOnly || undefined} className={clsx('inline-flex items-center', iconSizeClasses[size])}>
           {rightIcon}
         </span>
       )}
     </button>
   );
-};
+});
+
+Button.displayName = 'Button';
 
 export default Button;

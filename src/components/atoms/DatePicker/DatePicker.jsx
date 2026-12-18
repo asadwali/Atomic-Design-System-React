@@ -97,6 +97,7 @@ const DatePicker = ({
                         </Button>
                     </PopoverTrigger>
                     <PopoverContent
+                        aria-label={calendarButtonLabel ?? labels.selectDate}
                         align="end"
                         className="bg-white shadow-lg border border-gray-200 rounded-md p-0 w-full"
                     >

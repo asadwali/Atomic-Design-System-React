@@ -148,7 +148,7 @@ const AppSidebar = ({ parentClass = "" }) => {
                                         <SidebarMenuItem>
                                             <SidebarMenuButton asChild>
                                                 {hasChildren ? (
-                                                    <button onClick={() => toggleMenu(item.title)} className={buttonClasses}>
+                                                    <button type="button" onClick={() => toggleMenu(item.title)} className={buttonClasses}>
                                                         <item.icon className="size-5" />
                                                         <span className="sidebar-label flex-1 text-left text-base dark:text-white sidebar-label">
                                                             {item.title}
