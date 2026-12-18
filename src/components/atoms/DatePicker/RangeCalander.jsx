@@ -1,4 +1,4 @@
-import { forwardRef } from "react"
+import { forwardRef, useEffect, useState } from "react"
 import {
     endOfDay,
     endOfMonth,
@@ -30,8 +30,9 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { useLabels } from "@/lib/labels";
 
-const months = [
+const ENGLISH_MONTHS = [
     "January",
     "February",
     "March",
@@ -79,13 +80,21 @@ export const CalendarDatePicker = forwardRef(
             yearsRange = 10,
             onDateSelect,
             variant,
+            locale,
+            labels: labelOverrides,
             ...props
         },
         ref
     ) => {
+        const baseLabels = useLabels();
+        const labels = { ...baseLabels, ...labelOverrides, presets: { ...baseLabels.presets, ...(labelOverrides?.presets || {}) } };
+        // Month names follow the date-fns `locale` when one is given.
+        const months = locale?.localize
+            ? ENGLISH_MONTHS.map((_, i) => locale.localize.month(i, { width: "wide" }))
+            : ENGLISH_MONTHS;
         const [isPopoverOpen, setIsPopoverOpen] = useState(false);
         const [selectedRange, setSelectedRange] = useState(
-            numberOfMonths === 2 ? "This Year" : "Today"
+            numberOfMonths === 2 ? "thisYear" : "today"
         );
         const [monthFrom, setMonthFrom] = useState(date?.from);
         const [yearFrom, setYearFrom] = useState(date?.from?.getFullYear());
@@ -242,32 +251,32 @@ export const CalendarDatePicker = forwardRef(
         );
 
         const dateRanges = [
-            { label: "Today", start: today, end: today },
-            { label: "Yesterday", start: subDays(today, 1), end: subDays(today, 1) },
+            { key: "today", start: today, end: today },
+            { key: "yesterday", start: subDays(today, 1), end: subDays(today, 1) },
             {
-                label: "This Week",
+                key: "thisWeek",
                 start: startOfWeek(today, { weekStartsOn: 1 }),
                 end: endOfWeek(today, { weekStartsOn: 1 }),
             },
             {
-                label: "Last Week",
+                key: "lastWeek",
                 start: subDays(startOfWeek(today, { weekStartsOn: 1 }), 7),
                 end: subDays(endOfWeek(today, { weekStartsOn: 1 }), 7),
             },
-            { label: "Last 7 Days", start: subDays(today, 6), end: today },
+            { key: "last7Days", start: subDays(today, 6), end: today },
             {
-                label: "This Month",
+                key: "thisMonth",
                 start: startOfMonth(today),
                 end: endOfMonth(today),
             },
             {
-                label: "Last Month",
+                key: "lastMonth",
                 start: startOfMonth(subDays(today, today.getDate())),
                 end: endOfMonth(subDays(today, today.getDate())),
             },
-            { label: "This Year", start: startOfYear(today), end: endOfYear(today) },
+            { key: "thisYear", start: startOfYear(today), end: endOfYear(today) },
             {
-                label: "Last Year",
+                key: "lastYear",
                 start: startOfYear(subDays(today, 365)),
                 end: endOfYear(subDays(today, 365)),
             },
@@ -366,7 +375,7 @@ export const CalendarDatePicker = forwardRef(
         }, [highlightedPart, date]);
 
         const formatWithTz = (date, fmt) =>
-            formatInTimeZone(date, timeZone, fmt);
+            formatInTimeZone(date, timeZone, fmt, locale ? { locale } : undefined);
         return (
             <>
                 <style>
@@ -537,25 +546,25 @@ export const CalendarDatePicker = forwardRef(
                             <div className="flex">
                                 {numberOfMonths === 2 && (
                                     <div className="hidden md:flex flex-col gap-1 pr-4 text-left border-r border-foreground/10">
-                                        {dateRanges.map(({ label, start, end }) => (
+                                        {dateRanges.map(({ key, start, end }) => (
                                             <Button
-                                                key={label}
+                                                key={key}
                                                 variant="ghost"
                                                 size="sm"
                                                 className={cn(
                                                     "justify-start hover:bg-primary/90 hover:text-background",
-                                                    selectedRange === label &&
+                                                    selectedRange === key &&
                                                     "bg-primary text-background hover:bg-primary/90 hover:text-background"
                                                 )}
                                                 onClick={() => {
-                                                    selectDateRange(start, end, label);
+                                                    selectDateRange(start, end, key);
                                                     setMonthFrom(start);
                                                     setYearFrom(start.getFullYear());
                                                     setMonthTo(end);
                                                     setYearTo(end.getFullYear());
                                                 }}
                                             >
-                                                {label}
+                                                {labels.presets[key]}
                                             </Button>
                                         ))}
                                     </div>
@@ -565,19 +574,19 @@ export const CalendarDatePicker = forwardRef(
                                         <div className="flex gap-2 ml-3">
                                             <Select
                                                 onValueChange={(value) => {
-                                                    handleMonthChange(months.indexOf(value), "from");
+                                                    handleMonthChange(Number(value), "from");
                                                     setSelectedRange(null);
                                                 }}
                                                 value={
-                                                    monthFrom ? months[monthFrom.getMonth()] : undefined
+                                                    monthFrom ? String(monthFrom.getMonth()) : undefined
                                                 }
                                             >
                                                 <SelectTrigger className="hidden sm:flex w-[122px] focus:ring-0 focus:ring-offset-0 font-medium hover:bg-accent hover:text-accent-foreground">
-                                                    <SelectValue placeholder="Month" />
+                                                    <SelectValue placeholder={labels.month} />
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     {months.map((month, idx) => (
-                                                        <SelectItem key={idx} value={month} className="bg-white">
+                                                        <SelectItem key={idx} value={String(idx)} className="bg-white">
                                                             {month}
                                                         </SelectItem>
                                                     ))}
@@ -591,7 +600,7 @@ export const CalendarDatePicker = forwardRef(
                                                 value={yearFrom ? yearFrom.toString() : undefined}
                                             >
                                                 <SelectTrigger className="hidden sm:flex w-[122px] focus:ring-0 focus:ring-offset-0 font-medium hover:bg-accent hover:text-accent-foreground">
-                                                    <SelectValue placeholder="Year" />
+                                                    <SelectValue placeholder={labels.year} />
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     {years.map((year, idx) => (
@@ -606,19 +615,19 @@ export const CalendarDatePicker = forwardRef(
                                             <div className="flex gap-2">
                                                 <Select
                                                     onValueChange={(value) => {
-                                                        handleMonthChange(months.indexOf(value), "to");
+                                                        handleMonthChange(Number(value), "to");
                                                         setSelectedRange(null);
                                                     }}
                                                     value={
-                                                        monthTo ? months[monthTo.getMonth()] : undefined
+                                                        monthTo ? String(monthTo.getMonth()) : undefined
                                                     }
                                                 >
                                                     <SelectTrigger className="hidden sm:flex w-[122px] focus:ring-0 focus:ring-offset-0 font-medium hover:bg-accent hover:text-accent-foreground">
-                                                        <SelectValue placeholder="Month" />
+                                                        <SelectValue placeholder={labels.month} />
                                                     </SelectTrigger>
                                                     <SelectContent>
                                                         {months.map((month, idx) => (
-                                                            <SelectItem key={idx} value={month} className="bg-white">
+                                                            <SelectItem key={idx} value={String(idx)} className="bg-white">
                                                                 {month}
                                                             </SelectItem>
                                                         ))}
@@ -632,7 +641,7 @@ export const CalendarDatePicker = forwardRef(
                                                     value={yearTo ? yearTo.toString() : undefined}
                                                 >
                                                     <SelectTrigger className="hidden sm:flex w-[122px] focus:ring-0 focus:ring-offset-0 font-medium hover:bg-accent hover:text-accent-foreground">
-                                                        <SelectValue placeholder="Year" />
+                                                        <SelectValue placeholder={labels.year} />
                                                     </SelectTrigger>
                                                     <SelectContent>
                                                         {years.map((year, idx) => (

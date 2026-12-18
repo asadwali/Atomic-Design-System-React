@@ -50,7 +50,7 @@ const PaymentCheckBoxCard = ({
     title,
     description,
     helperText,
-    buttonLabel = "Edit",
+    buttonLabel,
     onButtonClick,
     className,
     ...props

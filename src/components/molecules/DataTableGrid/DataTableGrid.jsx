@@ -7,7 +7,7 @@ import {
     getSortedRowModel,
     useReactTable,
 } from "@tanstack/react-table";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Input } from "@/components/ui/input";
 import {
     Table,
@@ -28,16 +28,29 @@ import {
 
 
 
-import { SearchX } from "lucide-react";
-import Button from "../../atoms/Button/Button";
 import Pagination from "../Pagination/Pagination";
 import FilterPanel from "./Filtration";
+import { useLabels } from "../../../lib/labels";
 
+const defaultGetRowId = (row) => row.id || row.email || JSON.stringify(row);
+
+/**
+ * Feature-rich data grid built on TanStack Table.
+ *
+ * Client mode (default): pass every row in `data`; filtering, sorting and
+ * pagination happen in the browser. Only suitable for small, fully loaded sets.
+ *
+ * Server mode (`serverSide`, or the individual `manual*` flags): pass only the
+ * current page in `data` and the total in `rowCount`. The grid does no
+ * filtering / sorting / slicing itself and reports every change through
+ * `onPaginationChange`, `onGlobalFilterChange`, `onSortingChange` and
+ * `onFilterPanelSearch` so you can query the server.
+ */
 const DataTableGrid = ({
-    title = "Data Table",
-    description = "Manage and view your records below.",
+    title,
+    description,
     columns,
-    data,
+    data = [],
     filterColumnKey = [],
     showFilterInput = true,
     showFilteration = true,
@@ -45,69 +58,97 @@ const DataTableGrid = ({
     enableRowPinning = false,
     leftpinnedColumnCount = 0,
     rightPinnedColumnCount = 0,
-    pinnedRows = { top: [], bottom: [] },
     topPinnedRowCount = 0,
     bottomPinnedRowCount = 0,
+    serverSide = false,
+    manualPagination = serverSide,
+    manualFiltering = serverSide,
+    manualSorting = serverSide,
+    rowCount,
+    pageSize: initialPageSize = 10,
+    pageSizeOptions = [5, 10, 25, 50, 75, 100],
+    onPaginationChange,
+    onGlobalFilterChange,
+    onSortingChange,
+    onFilterPanelSearch,
+    loading = false,
+    emptyMessage,
+    getRowId = defaultGetRowId,
+    labels: labelOverrides = {},
 }) => {
+    const labels = { ...useLabels(), ...labelOverrides };
+    const pageSizeLabelId = useId();
     const [sorting, setSorting] = useState([])
     const [columnFilters, setColumnFilters] = useState([])
     const [columnVisibility, setColumnVisibility] = useState({})
     const [rowSelection, setRowSelection] = useState({})
-    const topPinned = pinnedRows?.top || [];
-    const bottomPinned = pinnedRows?.bottom || [];
     const [globalFilter, setGlobalFilter] = useState("")
+    const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: initialPageSize })
 
-    const topPinnedIds = data.slice(0, topPinnedRowCount).map((r) => r.id || r.email);
-    const bottomPinnedIds = data.slice(-bottomPinnedRowCount).map((r) => r.id || r.email);
+    // slice(-0) would return the whole array, so guard zero counts explicitly.
+    const topPinnedIds = topPinnedRowCount > 0
+        ? data.slice(0, topPinnedRowCount).map((r) => getRowId(r))
+        : [];
+    const bottomPinnedIds = bottomPinnedRowCount > 0
+        ? data.slice(-bottomPinnedRowCount).map((r) => getRowId(r))
+        : [];
+    const rowPinning = { top: topPinnedIds, bottom: bottomPinnedIds };
 
+    const updatePagination = (updater) => {
+        setPagination((prev) => {
+            const next = typeof updater === "function" ? updater(prev) : updater;
+            if (next.pageIndex !== prev.pageIndex || next.pageSize !== prev.pageSize) {
+                onPaginationChange?.(next);
+            }
+            return next;
+        });
+    };
 
-
-    const [rowPinning, setRowPinning] = useState({
-        top: topPinnedIds,
-        bottom: bottomPinnedIds,
-    });
+    const updateGlobalFilter = (value) => {
+        setGlobalFilter(value);
+        onGlobalFilterChange?.(value);
+        updatePagination((prev) => ({ ...prev, pageIndex: 0 }));
+    };
 
     const table = useReactTable({
         data,
         columns,
-        state: {
-            rowPinning: {
-                top: data.slice(0, topPinnedRowCount).map((row, idx) => `${idx}`), // first N rows
-                bottom: data
-                    .slice(-bottomPinnedRowCount)
-                    .map((row, idx) => `${data.length - bottomPinnedRowCount + idx}`), // last N rows
-            },
-        },
-
-
-
-
         enableRowPinning,
+        manualPagination,
+        manualFiltering,
+        manualSorting,
+        ...(manualPagination && rowCount != null ? { rowCount } : {}),
         globalFilterFn: (row, columnId, filterValue) => {
             return String(row.getValue(columnId))
                 .toLowerCase()
                 .includes(String(filterValue).toLowerCase())
         },
-        onGlobalFilterChange: setGlobalFilter,
-
-        onSortingChange: setSorting,
+        onGlobalFilterChange: updateGlobalFilter,
+        onSortingChange: (updater) => {
+            setSorting((prev) => {
+                const next = typeof updater === "function" ? updater(prev) : updater;
+                onSortingChange?.(next);
+                return next;
+            });
+        },
         onColumnFiltersChange: setColumnFilters,
         onColumnVisibilityChange: setColumnVisibility,
         onRowSelectionChange: setRowSelection,
+        onPaginationChange: updatePagination,
         state: {
             sorting,
             columnFilters,
             columnVisibility,
             rowSelection,
             rowPinning,
-            globalFilter
+            globalFilter,
+            pagination,
         },
-        onRowPinningChange: setRowPinning,
-        getRowId: (row) => row.id || row.email || JSON.stringify(row),
+        getRowId,
         getCoreRowModel: getCoreRowModel(),
-        getFilteredRowModel: getFilteredRowModel(),
-        getSortedRowModel: getSortedRowModel(),
-        getPaginationRowModel: getPaginationRowModel(),
+        ...(manualFiltering ? {} : { getFilteredRowModel: getFilteredRowModel() }),
+        ...(manualSorting ? {} : { getSortedRowModel: getSortedRowModel() }),
+        ...(manualPagination ? {} : { getPaginationRowModel: getPaginationRowModel() }),
         filterFns: {
             multi: (row, _, value) => {
                 return filterColumnKey.some(key => {
@@ -120,12 +161,17 @@ const DataTableGrid = ({
         }
     })
 
-    const [page, setPage] = useState(1);
-    const handlePageChange = (newPage) => {
-        setPage(newPage);
-        table.setPageIndex(newPage - 1);
-    };
-    const totalPages = table.getPageCount();
+    const page = pagination.pageIndex + 1;
+    const handlePageChange = (newPage) => table.setPageIndex(newPage - 1);
+    const totalPages = Math.max(1, table.getPageCount());
+    const visibleColumnCount = table.getVisibleLeafColumns().length || 1;
+    const bodyRows = table
+        .getRowModel()
+        .rows.filter(
+            (row) =>
+                !rowPinning.top.includes(row.id) &&
+                !rowPinning.bottom.includes(row.id)
+        );
 
     const getPinnedStyle = (colIndex) => {
         let headerGroups = table.getHeaderGroups()[0].headers;
@@ -179,10 +225,12 @@ const DataTableGrid = ({
     return (
         <div className="w-full bg-white rounded-xl">
             {/* ---------- Header Title + Description ---------- */}
-            <div className="mb-4 px-6 pt-5">
-                <h1 className="h1">{title}</h1>
-                <p className="text-sm text-muted-foreground">{description}</p>
-            </div>
+            {(title || description) && (
+                <div className="mb-4 px-6 pt-5">
+                    {title && <h1 className="h1">{title}</h1>}
+                    {description && <p className="text-sm text-muted-foreground">{description}</p>}
+                </div>
+            )}
 
             <div className="flex flex-col sm:flex-row items-start sm:items-center px-6 py-4 gap-2">
 
@@ -190,9 +238,11 @@ const DataTableGrid = ({
                 <div className="flex items-center gap-2 flex-1">
                     {showFilterInput && filterColumnKey.length > 0 && (
                         <Input
-                            placeholder={`Filter by ${filterColumnKey.join(", ")}...`}
+                            type="search"
+                            aria-label={labels.filterBy(filterColumnKey)}
+                            placeholder={labels.filterBy(filterColumnKey)}
                             value={globalFilter ?? ""}
-                            onChange={(event) => setGlobalFilter(event.target.value)}
+                            onChange={(event) => updateGlobalFilter(event.target.value)}
                             className="w-full max-w-sm"
                         />
                     )}
@@ -201,22 +251,21 @@ const DataTableGrid = ({
                 {/* Right Side: Rows per page + Filter button */}
                 <div className="flex items-center gap-4 ml-auto">
                     <div className="flex items-center gap-2">
-                        <label htmlFor="pageSize" className="text-sm text-gray-600">
-                            Rows per page:
-                        </label>
+                        <span id={pageSizeLabelId} className="text-sm text-gray-600">
+                            {labels.rowsPerPage}
+                        </span>
 
                         <Select
-                            value={String(table.getState().pagination.pageSize)}
+                            value={String(pagination.pageSize)}
                             onValueChange={(value) => {
-                                table.setPageSize(Number(value));
-                                setPage(1); // reset to page 1 when page size changes
+                                updatePagination({ pageIndex: 0, pageSize: Number(value) });
                             }}
                         >
-                            <SelectTrigger className="">
-                                <SelectValue placeholder="Select" />
+                            <SelectTrigger aria-labelledby={pageSizeLabelId}>
+                                <SelectValue />
                             </SelectTrigger>
                             <SelectContent className="bg-white w-[65px] min-w-[65px]">
-                                {[5, 10, 25, 50, 75, 100].map(size => (
+                                {pageSizeOptions.map(size => (
                                     <SelectItem key={size} value={String(size)}>
                                         {size}
                                     </SelectItem>
@@ -228,11 +277,18 @@ const DataTableGrid = ({
 
                     {showFilteration && (
                         <FilterPanel
+                            labels={labels}
                             onSearch={(filters) => {
-                                setGlobalFilter(filters.name || filters.email || filters.status || "");
+                                if (onFilterPanelSearch) {
+                                    onFilterPanelSearch(filters);
+                                    updatePagination((prev) => ({ ...prev, pageIndex: 0 }));
+                                } else {
+                                    updateGlobalFilter(filters.name || filters.email || filters.status || "");
+                                }
                             }}
                             onReset={() => {
-                                setGlobalFilter("");
+                                onFilterPanelSearch?.({});
+                                updateGlobalFilter("");
                             }}
                         />
                     )}
@@ -240,12 +296,13 @@ const DataTableGrid = ({
             </div>
 
             <div className="rounded-md overflow-x-auto bg-white w-full">
-                <Table className="w-full">
+                <Table className="w-full" aria-busy={loading || undefined}>
                     <TableHeader className="bg-white">
                         {table.getHeaderGroups().map((headerGroup) => (
                             <TableRow key={headerGroup.id} className="border-b border-gray-200">
                                 {headerGroup.headers.map((header, colIndex) => (
                                     <TableHead
+                                        scope="col"
                                         key={header.id}
                                         className="px-6 py-3"
                                         style={getPinnedStyle(colIndex)}
@@ -262,7 +319,21 @@ const DataTableGrid = ({
 
                     <TableBody>
                         {/* Top pinned */}
-                        {rowPinning.top?.map((rowId) => {
+                        {loading && (
+                            <TableRow>
+                                <TableCell colSpan={visibleColumnCount} role="status" className="px-6 py-6 text-center text-sm text-gray-500">
+                                    {labels.loading}
+                                </TableCell>
+                            </TableRow>
+                        )}
+                        {!loading && bodyRows.length === 0 && rowPinning.top.length === 0 && rowPinning.bottom.length === 0 && (
+                            <TableRow>
+                                <TableCell colSpan={visibleColumnCount} className="px-6 py-6 text-center text-sm text-gray-500">
+                                    {emptyMessage ?? labels.noResults}
+                                </TableCell>
+                            </TableRow>
+                        )}
+                        {!loading && rowPinning.top.map((rowId) => {
                             const row = table.getRow(rowId);
                             if (!row) return null;
                             return (
@@ -277,14 +348,7 @@ const DataTableGrid = ({
                         })}
 
                         {/* Normal rows excluding pinned */}
-                        {table
-                            .getRowModel()
-                            .rows.filter(
-                                (row) =>
-                                    !rowPinning.top?.includes(row.id) &&
-                                    !rowPinning.bottom?.includes(row.id)
-                            )
-                            .map((row, idx) => (
+                        {!loading && bodyRows.map((row, idx) => (
                                 <TableRow
                                     key={row.id}
                                     className={cn(
@@ -301,7 +365,7 @@ const DataTableGrid = ({
                             ))}
 
                         {/* Bottom pinned */}
-                        {rowPinning.bottom?.map((rowId) => {
+                        {!loading && rowPinning.bottom.map((rowId) => {
                             const row = table.getRow(rowId);
                             if (!row) return null;
                             return (

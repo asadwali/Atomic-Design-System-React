@@ -1,12 +1,13 @@
 import clsx from 'clsx';
 import { Paperclip, SendHorizontal, Smile, X } from 'lucide-react';
+import { useLabels } from '../../../lib/labels';
 import { useState } from 'react';
 import Avatar from '../../atoms/Avatar/Avatar';
 import Badge from '../../atoms/Badges/Badges';
 import AvatarWithInfo from '../AvatarWithInfo/AvatarWithInfo';
 
 const ChatMessage = ({
-  currentUser = 'You',
+  currentUser,
   messages = [],
   onSend = () => { },
   chatTitle = '',
@@ -16,8 +17,10 @@ const ChatMessage = ({
   onAttach = () => { },
   onEmoji = () => { },
   className = '',
+  labels: labelOverrides = {},
   ...props
 }) => {
+  const labels = { ...useLabels(), ...labelOverrides };
   const [input, setInput] = useState('');
   const [activeTab, setActiveTab] = useState('chat');
 
@@ -93,7 +96,7 @@ const ChatMessage = ({
                     : 'bg-transparent text-gray-600 hover:text-gray-800'
                 )}
               >
-                Messages
+                {labels.messages}
               </button>
 
               <button
@@ -105,7 +108,7 @@ const ChatMessage = ({
                     : 'bg-transparent text-gray-600 hover:text-gray-800'
                 )}
               >
-                Participants
+                {labels.participants}
                 <span>
                   <Badge variant="primary" size="sm">
                     {participants.length}
@@ -207,7 +210,8 @@ const ChatMessage = ({
         <div className="border-t border-gray-200 p-3 bg-white flex items-center gap-2">
           <input
             type="text"
-            placeholder="Type your message..."
+            aria-label={labels.messagePlaceholder}
+            placeholder={labels.messagePlaceholder}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -217,24 +221,28 @@ const ChatMessage = ({
           <button
             type="button"
             onClick={onAttach}
+            aria-label={labels.attach}
             className="p-2 text-gray-500 hover:text-violet-600"
           >
-            <Paperclip size={18} />
+            <Paperclip aria-hidden="true" size={18} />
           </button>
 
           <button
             type="button"
             onClick={onEmoji}
+            aria-label={labels.emoji}
             className="p-2 text-gray-500 hover:text-violet-600"
           >
-            <Smile size={18} />
+            <Smile aria-hidden="true" size={18} />
           </button>
 
           <button
+            type="button"
             onClick={handleSend}
+            aria-label={labels.send}
             className="p-2 bg-violet-600 hover:bg-violet-700 text-white rounded-lg"
           >
-            <SendHorizontal size={18} />
+            <SendHorizontal aria-hidden="true" size={18} />
           </button>
         </div>
       )}

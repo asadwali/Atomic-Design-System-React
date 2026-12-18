@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import { useLabels } from "../../../lib/labels";
 
 const variantStyles = {
   primary: {
@@ -30,8 +31,12 @@ const PaginationButton = ({
   isActive,
   color,
   className,
+  ariaLabel,
 }) => (
   <button
+    type="button"
+    aria-label={ariaLabel}
+    aria-current={isActive ? "page" : undefined}
     onClick={onClick}
     disabled={disabled}
     className={clsx(
@@ -42,9 +47,9 @@ const PaginationButton = ({
       className
     )}
   >
-    {icon === "left" && <ArrowLeft className="inline size-4" />}
+    {icon === "left" && <ArrowLeft aria-hidden="true" className="inline size-4" />}
     {label}
-    {icon === "right" && <ArrowRight className="inline size-4" />}
+    {icon === "right" && <ArrowRight aria-hidden="true" className="inline size-4" />}
   </button>
 );
 
@@ -55,11 +60,15 @@ const PaginationGroup = ({
   alignment = "center", // 'left' | 'center' | 'right'
   buttonStyle = "text+arrow", // 'text' | 'arrow' | 'text+arrow'
   color = "primary", // 'primary' | 'secondary' | 'tertiary'
-  prevLabel = "Previous",
-  nextLabel = "Next",
+  prevLabel,
+  nextLabel,
+  ariaLabel,
   className = "",
   ...props
 }) => {
+  const labels = useLabels();
+  prevLabel = prevLabel ?? labels.previous;
+  nextLabel = nextLabel ?? labels.next;
   const visiblePages = () => {
     const pages = [];
     if (totalPages <= 7) {
@@ -109,7 +118,8 @@ const PaginationGroup = ({
   }[alignment];
 
   return (
-    <div
+    <nav
+      aria-label={ariaLabel ?? labels.pagination}
       className={clsx("w-full flex mt-4", alignmentClass, className)}
       {...props}
     >
@@ -124,8 +134,9 @@ const PaginationGroup = ({
           label={getButtonLabel("prev")}
           icon={getButtonIcon("prev")}
           onClick={() => onPageChange(currentPage - 1)}
-          disabled={currentPage === 1}
+          disabled={currentPage <= 1}
           color={color}
+          ariaLabel={buttonStyle === "arrow" ? prevLabel : undefined}
         />
 
         {/* Page Numbers */}
@@ -137,6 +148,7 @@ const PaginationGroup = ({
             disabled={page === "..."}
             isActive={page === currentPage}
             color={color}
+            ariaLabel={page === "..." ? labels.morePages : labels.goToPage(page)}
           />
         ))}
 
@@ -145,11 +157,12 @@ const PaginationGroup = ({
           label={getButtonLabel("next")}
           icon={getButtonIcon("next")}
           onClick={() => onPageChange(currentPage + 1)}
-          disabled={currentPage === totalPages}
+          disabled={currentPage >= totalPages}
           color={color}
+          ariaLabel={buttonStyle === "arrow" ? nextLabel : undefined}
         />
       </div>
-    </div>
+    </nav>
   );
 };
 

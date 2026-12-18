@@ -1,9 +1,11 @@
+import { useLabels } from '../../../lib/labels';
 import { CheckCircleIcon } from '@heroicons/react/24/solid'
 import PropTypes from 'prop-types'
 
-const Stepper = ({ steps }) => {
+const Stepper = ({ steps, ariaLabel }) => {
+  const labels = useLabels();
   return (
-    <nav aria-label="Progress">
+    <nav aria-label={ariaLabel ?? labels.progress}>
       <ol role="list" className="bg-white divide-y divide-gray-300 rounded-md border border-gray-300 md:flex md:divide-y-0">
         {steps.map((step, stepIdx) => (
           <li key={step.id} className="relative md:flex md:flex-1">

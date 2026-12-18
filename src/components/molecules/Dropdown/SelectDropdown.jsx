@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Check, ChevronDown, User, Circle, Search, X } from "lucide-react";
+import { useLabels } from "../../../lib/labels";
 import Avatar from "../../atoms/Avatar/Avatar";
 
 const variantClasses = {
@@ -20,7 +21,9 @@ const DropdownSelect = ({
     variant = "primary",
     type = "",
     onChange,
-    placeholder = "Select your user",
+    placeholder,
+    searchPlaceholder,
+    noResultsText,
     placeholderIcon = <Search className="size-5" />,
     showPlaceholderIcon = false,
     defaultSelected = null,
@@ -30,6 +33,8 @@ const DropdownSelect = ({
     showTag = false,
     searchable = false,
 }) => {
+    const labels = useLabels();
+    placeholder = placeholder ?? labels.selectPlaceholder;
     const [open, setOpen] = useState(false);
     const [selected, setSelected] = useState(defaultSelected);
     const [search, setSearch] = useState("");
@@ -118,7 +123,8 @@ const DropdownSelect = ({
                                     type="text"
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
-                                    placeholder="Search users..."
+                                    placeholder={searchPlaceholder ?? labels.searchPlaceholder}
+                                    aria-label={searchPlaceholder ?? labels.searchPlaceholder}
                                     className="w-full outline-none text-sm text-gray-700"
                                 />
                             </div>
@@ -141,7 +147,7 @@ const DropdownSelect = ({
                             ))
                         ) : (
                             <div className="px-4 py-2 text-sm text-gray-400">
-                                No users found
+                                {noResultsText ?? labels.noResults}
                             </div>
                         )}
                     </div>

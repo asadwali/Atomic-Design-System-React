@@ -48,6 +48,75 @@ function Example() {
 
 The stylesheet is fully pre-compiled, so no Tailwind configuration is required in your project — it works in plain Vite/CRA apps as well as Next.js.
 
+## TypeScript
+
+The package ships its own declarations (`types/index.d.ts`, wired up through `"types"` in `package.json`). They contain no `any`. The generic components `DataTable<T>` and `DataTableGrid<T>` type their rows, and `DataTableGrid` columns use TanStack's `ColumnDef<T>`.
+
+```tsx
+import { DataTable } from 'react-atomic-design-system';
+
+type User = { id: number; name: string };
+<DataTable<User> items={users} columns={[{ accessor: 'name', header: t('name') }]} />;
+```
+
+## Localization
+
+Components contain no fixed user-facing text.
+
+- **Content** (titles, descriptions, button labels, checkbox labels) has **no default** and must be passed as props.
+- **Interface text** (pagination, table chrome, placeholders, aria-labels, date presets) is resolved in this order:
+  1. the explicit prop (e.g. `prevLabel`, `closeLabel`, `ariaLabel`), else
+  2. the nearest `<LabelsProvider labels={...}>`, else
+  3. the built-in English `DEFAULT_LABELS`.
+
+Wrap the app once and pass your translations, so no English leaks through:
+
+```jsx
+import { LabelsProvider } from 'react-atomic-design-system';
+
+<LabelsProvider
+  labels={{
+    previous: t('pagination.previous'),
+    next: t('pagination.next'),
+    pageInfo: (page, total) => t('pagination.pageInfo', { page, total }),
+    rowsPerPage: t('table.rowsPerPage'),
+    close: t('common.close'),
+    presets: { today: t('date.today') },
+    // ...see DEFAULT_LABELS for every key
+  }}
+>
+  <App />
+</LabelsProvider>
+```
+
+`DEFAULT_LABELS` and `useLabels()` are exported too. For dates, `DatePicker` takes a BCP 47 `locale` and `CalendarDatePicker` takes a date-fns `locale`, which covers month names and formatting.
+
+## Accessibility
+
+- **Modal** is built on Radix Dialog: `role="dialog"`, `aria-modal`, `aria-labelledby` (title) / `aria-describedby` (description), focus trap, Escape to close, focus restored on close.
+- **Tabs** follow the WAI-ARIA tabs pattern: `role="tablist"` / `role="tab"`, `aria-selected`, `aria-controls`, roving `tabindex`, and Arrow / Home / End keys. Pair each tab with a `TabPanel`.
+- **Tooltip** renders `role="tooltip"`, links it to the trigger with `aria-describedby`, opens on hover **and** keyboard focus, and closes on Escape.
+- **Toast** uses `role="alert"` for errors and warnings and `role="status"` otherwise.
+- **Icon-only buttons** (pagination arrows, table actions, chat, navbar) get their accessible names from props or labels.
+
+## Theming
+
+No component reads or writes the DOM to switch themes. Components use Tailwind `dark:` classes and leave setting the `dark` class to your app's own theming method. `Navbar` only renders a theme button when you pass `onThemeToggle`, and passes the requested theme to it.
+
+## Migrating from 0.3.x
+
+- **Navbar**: no longer toggles `document.body.classList` and no longer contains demo data. Pass `theme`, `onThemeToggle`, `user`, `menuItems` and `onMenuSelect`.
+- **Modal**: now a Radix dialog rendered in a portal.
+  - `title` is required, because it is the dialog's accessible name.
+  - There are no default action labels: pass `primaryAction` / `secondaryAction` explicitly.
+  - The checkbox now also renders in the `default` layout.
+- **Toast**: no default `title` / `description`. The close button renders only when `onClose` is set, and needs `closeLabel` (or `labels.close`). New: `open`, `duration`, `ToastProvider` and `useToast()`.
+- **Tabs**: pass `ariaLabel` (or `ariaLabelledBy`). New: `TabPanel`.
+- **DataTable / DataTableGrid**: no default title or description. New server-side mode (`serverSide`, `totalItems` / `rowCount`, `onPageChange` / `onPaginationChange`, …). `DataTableGrid` now defaults to 10 rows per page.
+- **DatePicker**: the hardcoded "Schedule Date" label and the `"In 2 days"` starting value are gone; pass `label`.
+- **BadgeGroup, PaymentCheckBoxCard, ChatMessage, ComboboxDropdown, DropdownSelect, Avatar**: English default text was removed or moved to labels.
+- **CalendarDatePicker**: it threw a `ReferenceError` in 0.3.x because of a missing React import; this is fixed.
+
 ## Components
 
 Full prop reference (type, default, required/optional, description) and a usage example for every component:
@@ -82,7 +151,8 @@ import { Avatar } from 'react-atomic-design-system';
 | placeholderIcon | node | `null` | No | Icon/element rendered when `type="icon"` and no `imageUrl` is set. |
 | companyIcon | node | `null` | No | Icon/element rendered in the small company badge when `showCompanyIcon` is true and no `companyImageUrl` is set. |
 | companyImageUrl | string | `''` | No | Image URL rendered in the small company badge when `showCompanyIcon` is true; takes priority over `companyIcon`. |
-| alt | string | `'Avatar'` | No | `alt` text passed to the main avatar `<img>`. |
+| alt | string | `userName` | No | `alt` text of the main avatar `<img>`. Pass `""` for a decorative avatar. |
+| companyAlt | string | `''` | No | `alt` text of the company image (decorative by default). |
 | showNotification | bool | `false` | No | Shows a small colored dot in the bottom-right corner of the avatar. |
 | notificationColor | string | `'bg-green-500'` | No | Tailwind background-color class applied to the notification dot. |
 | showCompanyIcon | bool | `false` | No | Shows the small company badge (only rendered when `companyIcon` or `companyImageUrl` is also provided). |
@@ -198,7 +268,7 @@ import { ButtonGroup } from 'react-atomic-design-system';
 
 #### DatePicker
 
-A single-date picker combining a free-text input (parsed with `chrono-node`, so values like "next week" resolve to a real date) with a calendar popover for direct selection. Internally it composes `Button`, `Calendar`, `Input`, `Label`, and `Popover` primitives imported from a local `@/components/ui/*` path rather than this package's own `Input`/`Button` atoms.
+A single-date picker that combines a free-text input with a calendar popover. Text is parsed with `chrono-node`, which understands English phrases such as "next week". The component has no fixed text: the label, placeholder and calendar-button name all come from props or `LabelsProvider`.
 
 **Import**
 
@@ -212,11 +282,16 @@ import { DatePicker } from 'react-atomic-design-system';
 | --- | --- | --- | --- | --- |
 | date | `Date` | `—` | No | The currently selected date. When it changes, the text field and calendar month are synced to it. |
 | onDateChange | func | `—` | Yes | Called with a `Date` whenever the user picks a day on the calendar or types text that `chrono-node` can parse into a date. |
+| label | node | `—` | No | Visible label above the field (linked to the input). |
+| placeholder | string | `labels.datePlaceholder` | No | Input placeholder. |
+| calendarButtonLabel | string | `labels.selectDate` | No | Accessible name of the calendar button. |
+| locale | string | `'en-US'` | No | BCP 47 locale used to display the chosen date. |
+| id | string | auto | No | Id of the input. |
 
 **Example**
 
 ```jsx
-<DatePicker date={selectedDate} onDateChange={(date) => setSelectedDate(date)} />
+<DatePicker label={t('schedule')} date={selectedDate} onDateChange={setSelectedDate} locale="de-DE" />
 ```
 
 #### CalendarDatePicker
@@ -241,6 +316,8 @@ import { CalendarDatePicker } from 'react-atomic-design-system';
 | yearsRange | number | `10` | No | Number of years (centered on the current year) available in the year dropdown/scroll-select. |
 | onDateSelect | func | `—` | Yes | Called with `{ from, to }` (`Date` objects) whenever the range/date changes via presets, calendar selection, dropdowns, or wheel scrolling. |
 | variant | string | `—` | No | Passed to the internal `cva`-based style variants for the trigger button. One of `default`, `destructive`, `outline`, `secondary`, `ghost`, `link`. |
+| locale | date-fns `Locale` | `—` | No | Translates month names and the formatted range. |
+| labels | object | `—` | No | Overrides for `presets`, `month` and `year` (otherwise taken from `LabelsProvider`). |
 | ...props | — | — | No | Any other native `<button>` attributes are spread onto the trigger `Button`. |
 
 **Example**
@@ -532,7 +609,7 @@ import { BadgeGroup } from 'react-atomic-design-system';
 | size | string enum: `sm`, `md`, `lg` | `'md'` | No | Controls padding and font size of the badge and its embedded button. |
 | showButton | bool | `false` | No | Whether to render the embedded action button. |
 | buttonPosition | string enum: `left`, `right` | `'right'` | No | Which side of the label the embedded button appears on. |
-| buttonLabel | string | `'Click'` | No | Text shown on the embedded button. |
+| buttonLabel | node | `—` | No | Text shown on the embedded button (no default: pass translated text). |
 | buttonIcon | node | `—` | No | Icon element rendered inside the embedded button. |
 | buttonIconPosition | string enum: `left`, `right` | `'right'` | No | Which side of `buttonLabel` the `buttonIcon` appears on. |
 
@@ -563,7 +640,8 @@ import { ChatMessage } from 'react-atomic-design-system';
 
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| currentUser | string | `'You'` | No | Name used to determine which messages are rendered as "sent by me" (right-aligned, violet bubble) vs. others. |
+| currentUser | string | `—` | No | Name used to determine which messages are rendered as "sent by me" (right-aligned, violet bubble) vs. others. |
+| labels | object | `—` | No | Overrides for `messages`, `participants`, `messagePlaceholder`, `send`, `attach`, `emoji` (otherwise taken from `LabelsProvider`). |
 | messages | array of object | `[]` | No | Each item: `{ id, name, message, time, dateString, avatar, attachment: { url, name, size } }`. `dateString` drives the "Today"/"Yesterday"/weekday date dividers; if `attachment` is present its `url`/`name`/`size` are rendered as a downloadable link instead of `message`. |
 | onSend | function | `() => {}` | No | Called with the trimmed message string when the user submits the input (Enter key or send button). |
 | chatTitle | string | `''` | No | Title text shown in the header. |
@@ -757,7 +835,7 @@ import { PaymentCheckBoxCard } from 'react-atomic-design-system';
 | title | string | `—` | No | Title text, e.g. the card name. |
 | description | string | `—` | No | Description text, e.g. masked card number. |
 | helperText | string | `—` | No | Extra text shown next to the edit button (e.g. "Expires 12/26"). |
-| buttonLabel | string | `'Edit'` | No | Label of the inline action button; the button is only rendered if `helperText` or `buttonLabel` is truthy. |
+| buttonLabel | node | `—` | No | Label of the inline action button; the button is only rendered if `helperText` or `buttonLabel` is truthy. No default. |
 | onButtonClick | function | `—` | No | Called when the inline button is clicked (the click's default is prevented so it doesn't toggle the checkbox). |
 | className | string | `—` | No | Additional classes merged onto the card `<div>`. |
 | ...props | object | `—` | No | Any other native HTML attributes are passed through to the card `<div>`. |
@@ -791,7 +869,9 @@ import { ComboboxDropdown } from 'react-atomic-design-system';
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
 | label | string | `''` | No | Label text shown above the combobox. |
-| placeholder | string | `'Select an option'` | No | Placeholder text for the input. |
+| placeholder | string | `labels.selectPlaceholder` | No | Placeholder text for the input. |
+| searchPlaceholder | string | `labels.searchPlaceholder` | No | Placeholder / accessible name of the search box. |
+| noResultsText | node | `labels.noResults` | No | Shown when the search matches nothing. |
 | leftIcon | node | `null` | No | Icon rendered at the start of the input. |
 | showSecondaryText | bool | `true` | No | Declared but not read anywhere in the render logic (has no observable effect). |
 | showRightAvatar | bool | `true` | No | Declared but not read anywhere in the render logic (has no observable effect). |
@@ -822,7 +902,18 @@ import { ComboboxDropdown } from 'react-atomic-design-system';
 
 #### DataTableGrid
 
-A full-featured data grid built on `@tanstack/react-table`, with a title/description header, a global text filter input, a rows-per-page select, an optional `FilterPanel` (name/email/status search), sticky left/right column pinning, top/bottom row pinning, striped rows, and built-in pagination via the `Pagination` component.
+A data grid built on `@tanstack/react-table`. It includes:
+
+- an optional title and description
+- a global filter input and a rows-per-page select
+- an optional `FilterPanel`
+- sticky left/right column pinning and top/bottom row pinning
+- striped rows, pagination, and loading and empty states
+
+**Data modes**
+
+- **Client (default)**: pass every row in `data`. Filtering, sorting and pagination happen in the browser, so use this only for small, fully loaded data sets.
+- **Server** (`serverSide`, or the individual `manualPagination` / `manualFiltering` / `manualSorting` flags): pass only the current page in `data` and the total in `rowCount`. The grid does no filtering, sorting or slicing itself. It reports every change through `onPaginationChange`, `onGlobalFilterChange`, `onSortingChange` and `onFilterPanelSearch`, so you can query the server.
 
 **Import**
 
@@ -834,43 +925,63 @@ import { DataTableGrid } from 'react-atomic-design-system';
 
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| title | string | `'Data Table'` | No | Heading text shown above the table. |
-| description | string | `'Manage and view your records below.'` | No | Subtext shown under the title. |
-| columns | array of object (`@tanstack/react-table` `ColumnDef`) | `—` | Yes | Passed directly to `useReactTable`. Each column definition typically has `accessorKey`/`accessorFn`, `header`, and `cell` (rendered via `flexRender`). |
-| data | array of object | `—` | Yes | Row data passed directly to `useReactTable`. Row ids are derived from `row.id`, else `row.email`, else a JSON-stringified fallback. |
-| filterColumnKey | array of string | `[]` | No | Column accessor keys used both for the "Filter by ..." input placeholder text and for a custom `multi` filter function that checks those columns' values. |
-| showFilterInput | bool | `true` | No | Shows the global filter text input (only rendered when `filterColumnKey` is also non-empty). |
-| showFilteration | bool | `true` | No | Shows the `FilterPanel` (name/email/status filter popover), whose `onSearch` result is applied to the table's global filter. |
+| title | node | `—` | No | Heading above the table (the header is hidden when both title and description are empty). |
+| description | node | `—` | No | Subtext under the title. |
+| columns | array of object (`@tanstack/react-table` `ColumnDef`) | `—` | Yes | Passed directly to `useReactTable`. |
+| data | array of object | `—` | Yes | All rows (client mode) or the current page (server mode). |
+| filterColumnKey | array of string | `[]` | No | Column keys for the global filter (and its placeholder via `labels.filterBy`). |
+| showFilterInput | bool | `true` | No | Shows the global filter input (only when `filterColumnKey` is non-empty). |
+| showFilteration | bool | `true` | No | Shows the `FilterPanel` (name/email/status). |
 | stripedRows | bool | `false` | No | Alternates background color on odd non-pinned rows. |
-| enableRowPinning | bool | `false` | No | Passed to `useReactTable` as `enableRowPinning`. |
-| leftpinnedColumnCount | number | `0` | No | Number of leading columns rendered with sticky `position: 'sticky'; left: ...` styling. |
-| rightPinnedColumnCount | number | `0` | No | Number of trailing columns rendered with sticky `position: 'sticky'; right: ...` styling. |
-| pinnedRows | object | `{ top: [], bottom: [] }` | No | Read for `top`/`bottom` arrays, though the component recomputes its own top/bottom pinned row ids from `topPinnedRowCount`/`bottomPinnedRowCount` rather than using these arrays directly. |
-| topPinnedRowCount | number | `0` | No | Number of leading rows (by data order) pinned to the top of the body, rendered with a gray background. |
-| bottomPinnedRowCount | number | `0` | No | Number of trailing rows (by data order) pinned to the bottom of the body, rendered with a gray background. |
+| enableRowPinning | bool | `false` | No | Passed to `useReactTable`. |
+| leftpinnedColumnCount | number | `0` | No | Number of leading sticky columns. |
+| rightPinnedColumnCount | number | `0` | No | Number of trailing sticky columns. |
+| topPinnedRowCount | number | `0` | No | Number of leading rows pinned to the top. |
+| bottomPinnedRowCount | number | `0` | No | Number of trailing rows pinned to the bottom. |
+| serverSide | bool | `false` | No | Shorthand that turns on `manualPagination`, `manualFiltering` and `manualSorting`. |
+| manualPagination | bool | `serverSide` | No | `data` is already one page; use with `rowCount`. |
+| manualFiltering | bool | `serverSide` | No | Do not filter `data` locally. |
+| manualSorting | bool | `serverSide` | No | Do not sort `data` locally. |
+| rowCount | number | `—` | No | Total rows on the server (drives the page count with manual pagination). |
+| pageSize | number | `10` | No | Initial rows per page. |
+| pageSizeOptions | number[] | `[5, 10, 25, 50, 75, 100]` | No | Options of the rows-per-page select. |
+| onPaginationChange | `({ pageIndex, pageSize }) => void` | `—` | No | Called when the page or page size changes (`pageIndex` is 0-based). |
+| onGlobalFilterChange | `(value: string) => void` | `—` | No | Called when the filter input changes (resets to the first page). |
+| onSortingChange | `(sorting: SortingState) => void` | `—` | No | Called when sorting changes. |
+| onFilterPanelSearch | `(filters) => void` | `—` | No | If set, the `FilterPanel` values are sent here instead of being applied locally. |
+| loading | bool | `false` | No | Shows a loading row (`role="status"`) and sets `aria-busy`. |
+| emptyMessage | node | `labels.noResults` | No | Shown when there are no rows. |
+| getRowId | `(row) => string` | `row.id`, else `row.email`, else JSON | No | Row id used for selection and pinning. |
+| labels | object | `—` | No | Per-instance label overrides (see [Localization](#localization)). |
 
-**Example**
+**Example (server-side)**
 
 ```jsx
+const [query, setQuery] = useState({ pageIndex: 0, pageSize: 10, search: '' });
+const { rows, total, isLoading } = useUsers(query); // your data fetching
+
 <DataTableGrid
-  title="Users"
-  description="All registered users"
-  columns={[
-    { accessorKey: 'name', header: 'Name' },
-    { accessorKey: 'email', header: 'Email' },
-  ]}
-  data={[
-    { id: '1', name: 'Jane Doe', email: 'jane@example.com' },
-    { id: '2', name: 'John Smith', email: 'john@example.com' },
-  ]}
+  serverSide
+  data={rows}
+  rowCount={total}
+  loading={isLoading}
+  columns={columns}
   filterColumnKey={['name', 'email']}
-  stripedRows
+  onPaginationChange={(p) => setQuery((q) => ({ ...q, ...p }))}
+  onGlobalFilterChange={(search) => setQuery((q) => ({ ...q, search, pageIndex: 0 }))}
 />
 ```
 
 #### DataTable
 
-A simpler HTML-table component (not backed by `@tanstack/react-table`) with column definitions, optional row selection via checkboxes (with an indeterminate "select all" header checkbox), an optional per-row action column (icon buttons or a "menu" `⋮` popover), striping, client-side pagination, and a title/description header.
+A simpler HTML table that is not backed by `@tanstack/react-table`. It supports column definitions, optional row selection with an indeterminate "select all" checkbox, an optional per-row action column, striping, pagination, and loading and empty states.
+
+**Data modes**
+
+- **Client (default)**: pass every row in `items`; the table paginates in the browser. Use this only for small, fully loaded data sets.
+- **Server** (`serverSide`): pass only the current page in `items` and the total in `totalItems`. `onPageChange(page)` asks you to fetch the next page. Combine it with a controlled `page` and `loading`.
+
+Selection is tracked by row id (`getRowId`), so it survives page changes.
 
 **Import**
 
@@ -882,31 +993,38 @@ import { DataTable } from 'react-atomic-design-system';
 
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| items | array of object | `[]` | No | Row data. Each object's fields are looked up by `column.accessor` (e.g. `item[col.accessor]`) unless the column defines a custom `render`. |
-| columns | array of object | `[]` | No | Each item: `{ accessor, header, render }`. `accessor` is the key used for both React `key`s and default cell rendering; `header` is the column header text; `render(item)` is an optional custom cell renderer. |
-| selectable | bool | `false` | No | Shows a checkbox column with per-row selection and a "select all" checkbox (with indeterminate state) in the header. |
-| pageSize | number | `5` | No | Number of rows shown per page; pagination is computed as `Math.ceil(items.length / pageSize)`. |
-| title | string | `''` | No | Heading text above the table. |
-| description | string | `''` | No | Subtext under the title. |
-| actionColumn | object | `null` | No | Shape: `{ header, variant, getActions(item) }`. `variant` is `'menu'` (a `⋮` hover popover) or any other value (inline icon/ghost buttons, default treated as icon-only unless `variant === 'ghost'` which also shows the label). `getActions(item)` must return an array of `{ label, icon, onClick }`. |
+| items | array of object | `[]` | No | All rows (client mode) or the current page (server mode). |
+| columns | array of object | `[]` | No | Each item: `{ accessor, header, render }`. `render(item)` is an optional custom cell renderer. |
+| selectable | bool | `false` | No | Shows a checkbox column with per-row selection and a "select all" checkbox for the current page. |
+| pageSize | number | `5` | No | Rows per page. |
+| title | node | `—` | No | Heading above the table. |
+| description | node | `—` | No | Subtext under the title. |
+| actionColumn | object | `null` | No | Shape: `{ header, variant, menuLabel, getActions(item) }`. `variant` is `'menu'` (a `⋮` popover), `'ghost'` (labelled buttons) or `'icon'` (icon buttons whose accessible name is the action `label`). `getActions(item)` returns `{ label, icon, onClick }[]`. `header` defaults to `labels.actions`. |
 | striped | bool | `false` | No | Alternates background color on odd rows. |
+| serverSide | bool | `false` | No | `items` is already one page; no client slicing. |
+| totalItems | number | `items.length` | No | Total rows on the server (server mode). |
+| page | number | `—` | No | Controlled 1-based page. |
+| onPageChange | `(page: number) => void` | `—` | No | Called when the page changes. |
+| loading | bool | `false` | No | Shows a loading row and sets `aria-busy`. |
+| emptyMessage | node | `labels.noResults` | No | Shown when there are no rows. |
+| getRowId | `(item, index) => string or number` | `item.id ?? item.key ?? index` | No | Row id used for selection and React keys. |
+| selectedRowIds | array | `—` | No | Controlled selection (row ids). |
+| onSelectionChange | `(ids) => void` | `—` | No | Called with the selected row ids. |
+| labels | object | `—` | No | Per-instance label overrides (see [Localization](#localization)). |
 
-**Example**
+**Example (server-side)**
 
 ```jsx
 <DataTable
-  title="Users"
-  items={[{ name: 'Jane Doe', email: 'jane@example.com' }]}
-  columns={[
-    { accessor: 'name', header: 'Name' },
-    { accessor: 'email', header: 'Email' },
-  ]}
-  selectable
-  pageSize={10}
-  actionColumn={{
-    variant: 'ghost',
-    getActions: (item) => [{ label: 'Edit', onClick: () => console.log(item) }],
-  }}
+  serverSide
+  items={pageRows}
+  totalItems={total}
+  page={page}
+  onPageChange={setPage}
+  loading={isLoading}
+  pageSize={20}
+  columns={[{ accessor: 'name', header: t('name') }]}
+  actionColumn={{ getActions: (item) => [{ label: t('edit'), icon: <Pencil />, onClick: () => edit(item) }] }}
 />
 ```
 
@@ -970,7 +1088,9 @@ import { DropdownSelect } from 'react-atomic-design-system';
 | variant | string enum: `default`, `primary`, `secondary`, `destructive` | `'primary'` | No | Controls the trigger button's border/focus color scheme. |
 | type | string enum: `avatar`, `userIcon`, `statusIndicator` (or `''`) | `''` | No | Controls the leading visual rendered for the selected item and each list item. |
 | onChange | function | `—` | No | Called with the selected item object, or `null` when cleared. |
-| placeholder | string | `'Select your user'` | No | Text shown on the trigger when nothing is selected. |
+| placeholder | string | `labels.selectPlaceholder` | No | Text shown on the trigger when nothing is selected. |
+| searchPlaceholder | string | `labels.searchPlaceholder` | No | Placeholder / accessible name of the search box. |
+| noResultsText | node | `labels.noResults` | No | Shown when the search matches nothing. |
 | placeholderIcon | node | `<Search className="size-5" />` | No | Icon shown next to the placeholder text when `showPlaceholderIcon` is `true`. |
 | showPlaceholderIcon | bool | `false` | No | Whether to show `placeholderIcon` next to the placeholder. |
 | defaultSelected | object | `null` | No | Initial selected item. |
@@ -1040,7 +1160,13 @@ Declares PropTypes matching the table above (`name` and `dropdown.name`/`dropdow
 
 #### Modal
 
-A centered, overlay-based confirmation/alert dialog with an icon, title, description, an optional "don't show again" checkbox, and primary/secondary action buttons. Supports a `default` (stacked, centered icon) or `inline` (icon beside content) layout. It is a simple conditionally-rendered component, not a Radix `Dialog` — visibility is controlled purely by the `isOpen` prop, and there is no focus trap, portal, or escape-key handling.
+An accessible confirmation/alert dialog built on Radix Dialog and rendered in a portal.
+
+- **Accessibility**: `role="dialog"`, `aria-modal="true"`, `aria-labelledby` (the title) and `aria-describedby` (the description). It traps focus, closes on Escape and returns focus to the trigger on close.
+- **Content**: an icon, a title, a description, an optional checkbox and primary/secondary actions.
+- **Layouts**: `default` (stacked) or `inline` (icon beside the content).
+
+It has no built-in text.
 
 **Import**
 
@@ -1052,19 +1178,23 @@ import { Modal } from 'react-atomic-design-system';
 
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| isOpen | bool | `—` | Yes | Whether the modal is rendered; when falsy, the component renders `null`. |
-| onClose | function | `—` | No | Used as the fallback `onClick` handler for the secondary button when `secondaryAction.onClick` is not provided. |
-| title | string | `—` | No | Modal title text. |
-| description | string | `—` | No | Modal body text. |
-| textAlign | string enum: `center`, `left` | `'center'` | No | Text alignment for the title/description in the `default` layout. |
-| variant | string enum: `primary`, `warning`, `danger` | `'primary'` | No | Controls the icon badge color and is forwarded as the primary button's `variant`. |
+| isOpen | bool | `false` | Yes | Whether the dialog is open. |
+| onClose | function | `—` | No | Called on Escape, on overlay click (when enabled), and as the secondary button's fallback `onClick`. |
+| title | node | `—` | Yes | Dialog title; also its accessible name. |
+| description | node | `—` | No | Dialog body; also its accessible description. |
+| textAlign | string enum: `center`, `left` | `'center'` | No | Text alignment in the `default` layout. |
+| variant | string enum: `primary`, `warning`, `danger` | `'primary'` | No | Icon badge color; forwarded as the primary button's `variant`. |
 | iconPosition | string enum: `center`, `left` | `'center'` | No | Icon alignment in the `default` layout. |
-| layout | string enum: `default`, `inline` | `'default'` | No | `inline` places the icon beside the title/description/checkbox/buttons in one row; `default` stacks icon, then text, then buttons. |
-| showCheckbox | bool | `false` | No | Shows a "don't show again" checkbox (only rendered in the `inline` layout). |
-| checkboxLabel | string | `'Don’t show again'` | No | Label text for that checkbox. |
-| onCheckboxChange | function | `() => {}` | No | Native `onChange` handler for that checkbox. |
-| primaryAction | object | `{ label: 'OK', onClick: () => {} }` | No | Shape: `{ label, onClick }`. Rendered as the primary button; hidden entirely if `label` is falsy. |
-| secondaryAction | object | `{ label: 'Cancel', onClick: () => {} }` | No | Shape: `{ label, onClick }`. Rendered as an outline button; hidden entirely if `label` is falsy; falls back to `onClose` if `onClick` is not provided. |
+| layout | string enum: `default`, `inline` | `'default'` | No | `inline` places the icon beside the content. |
+| icon | node | `!` | No | Content of the decorative icon badge. |
+| showCheckbox | bool | `false` | No | Shows a checkbox (needs `checkboxLabel`). |
+| checkboxLabel | node | `—` | No | Label of that checkbox. |
+| onCheckboxChange | function | `—` | No | Native `onChange` handler for that checkbox. |
+| primaryAction | object | `—` | No | `{ label, onClick }`; hidden if `label` is empty. |
+| secondaryAction | object | `—` | No | `{ label, onClick }`; hidden if `label` is empty; falls back to `onClose`. |
+| closeOnEscape | bool | `true` | No | Close when Escape is pressed. |
+| closeOnOverlayClick | bool | `false` | No | Close when the overlay is clicked. |
+| className | string | `—` | No | Extra classes for the dialog panel. |
 
 **Example**
 
@@ -1072,17 +1202,19 @@ import { Modal } from 'react-atomic-design-system';
 <Modal
   isOpen={isOpen}
   onClose={() => setIsOpen(false)}
-  title="Delete item?"
-  description="This action cannot be undone."
+  title={t('deleteItem.title')}
+  description={t('deleteItem.body')}
   variant="danger"
-  primaryAction={{ label: 'Delete', onClick: handleDelete }}
-  secondaryAction={{ label: 'Cancel', onClick: () => setIsOpen(false) }}
+  primaryAction={{ label: t('delete'), onClick: handleDelete }}
+  secondaryAction={{ label: t('cancel') }}
 />
 ```
 
 #### Navbar
 
-A fixed, self-contained top navigation bar with a light/dark theme toggle button (backed by an internal `toggleTheme` helper that flips a `dark` class on `document.body`), a notification bell, and a user avatar with a dropdown menu (built from the internal `Dropdowns` component) offering New File/Upload/Download/Logout actions. Its content (avatar image, user name, email, and menu items) is currently hardcoded in the component rather than passed in as props.
+A top navigation bar with an optional theme toggle, a notification bell and a user avatar with a dropdown menu.
+
+The host app controls theming. Navbar never reads or writes `document.body` or `documentElement`. Pass the current `theme`. Clicking the toggle calls `onThemeToggle(nextTheme)`, so you can apply the change with your own theming method. The toggle only renders when `onThemeToggle` is provided.
 
 **Import**
 
@@ -1094,12 +1226,27 @@ import { Navbar } from 'react-atomic-design-system';
 
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| className | string | `''` | No | Additional classes merged onto the root `<nav>` element. |
+| className | string | `''` | No | Additional classes merged onto the root `<nav>`. |
+| theme | `'light'` or `'dark'` | `'light'` | No | Current theme (drives the toggle icon and `aria-pressed`). |
+| onThemeToggle | `(nextTheme) => void` | `—` | No | Called with the requested theme. The toggle is hidden when omitted. |
+| user | `{ name, email?, imageUrl? }` | `—` | No | Signed-in user; the avatar menu is hidden when omitted. |
+| menuItems | array of object | `[]` | No | Items of the user menu (same shape as `Dropdowns` items). |
+| onMenuSelect | `(item) => void` | `—` | No | Called with the selected menu item. |
+| showNotifications | bool | `true` | No | Shows the notification bell. |
+| showNotificationDot | bool | `false` | No | Shows the unread dot on the bell. |
+| onNotificationsClick | function | `—` | No | Click handler of the bell. |
+| labels | object | `—` | No | `{ navigation, themeToggle, notifications, userMenu }` accessible names (default from `LabelsProvider`). |
 
 **Example**
 
 ```jsx
-<Navbar className="border-b" />
+<Navbar
+  theme={theme}
+  onThemeToggle={(next) => setTheme(next)} // e.g. your ThemeProvider / next-themes
+  user={{ name: user.name, email: user.email, imageUrl: user.avatar }}
+  menuItems={[{ label: t('logout'), icon: <LogOut className="size-4" /> }]}
+  onMenuSelect={handleMenu}
+/>
 ```
 
 #### Pagination
@@ -1122,8 +1269,9 @@ import { Pagination } from 'react-atomic-design-system';
 | color | string enum: `primary` | `'primary'` | No | Controls the active page number's color scheme; only `primary` is defined in `colorStyles`. |
 | arrowStyle | string enum: `ghost`, `outline`, `arrows-only` | `'ghost'` | No | Controls the prev/next button styling; `arrows-only` hides the `prevLabel`/`nextLabel` text and shows only the arrow icons. |
 | shape | string enum: `square`, `circle` | `'square'` | No | Shape of the page-number buttons. |
-| prevLabel | string | `'Previous'` | No | Text label for the previous button (hidden when `arrowStyle="arrows-only"`). |
-| nextLabel | string | `'Next'` | No | Text label for the next button (hidden when `arrowStyle="arrows-only"`). |
+| prevLabel | string | `labels.previous` | No | Text label for the previous button (hidden when `arrowStyle="arrows-only"`; then used as its accessible name). |
+| nextLabel | string | `labels.next` | No | Text label for the next button (hidden when `arrowStyle="arrows-only"`; then used as its accessible name). |
+| ariaLabel | string | `labels.pagination` | No | Accessible name of the pagination `<nav>`. |
 | className | string | `''` | No | Additional classes merged onto the root grid container. |
 
 **Example**
@@ -1158,8 +1306,9 @@ import { PaginationGroup } from 'react-atomic-design-system';
 | alignment | string enum: `left`, `center`, `right` | `'center'` | No | Horizontal alignment of the button group within its container. |
 | buttonStyle | string enum: `text`, `arrow`, `text+arrow` | `'text+arrow'` | No | `text` shows only `prevLabel`/`nextLabel`; `arrow` shows only arrow icons; `text+arrow` shows both. |
 | color | string enum: `primary`, `secondary`, `tertiary` | `'primary'` | No | Controls the active page button and group border color scheme. |
-| prevLabel | string | `'Previous'` | No | Text for the previous button (used when `buttonStyle` includes text). |
-| nextLabel | string | `'Next'` | No | Text for the next button (used when `buttonStyle` includes text). |
+| prevLabel | string | `labels.previous` | No | Text for the previous button (used when `buttonStyle` includes text). |
+| nextLabel | string | `labels.next` | No | Text for the next button (used when `buttonStyle` includes text). |
+| ariaLabel | string | `labels.pagination` | No | Accessible name of the pagination `<nav>`. |
 | className | string | `''` | No | Additional classes merged onto the root `<div>`. |
 | ...props | object | `—` | No | Any other native HTML attributes are passed through to the root `<div>`. |
 
@@ -1194,8 +1343,10 @@ import { PaginationInfoBar } from 'react-atomic-design-system';
 | onPageChange | function | `—` | No | Called with the clamped target page number (`Math.max`/`Math.min` against `1`/`totalPages`) when prev/next is clicked. |
 | variant | string enum: `ghost`, `outline`, `arrows-only` | `'ghost'` | No | Controls prev/next button styling; `arrows-only` renders only the arrow icons (no text). |
 | layout | string enum: `top`, `center`, `split`, `mobile` | `'top'` | No | Controls the relative placement of the page text and the prev/next buttons. |
-| prevLabel | string | `'Previous'` | No | Text for the previous button (hidden when `variant="arrows-only"`). |
-| nextLabel | string | `'Next'` | No | Text for the next button (hidden when `variant="arrows-only"`). |
+| prevLabel | string | `labels.previous` | No | Text for the previous button (hidden when `variant="arrows-only"`; then used as its accessible name). |
+| nextLabel | string | `labels.next` | No | Text for the next button (hidden when `variant="arrows-only"`; then used as its accessible name). |
+| pageInfoLabel | `(page, total) => string` | `labels.pageInfo` | No | Builds the "Page X of Y" text. |
+| ariaLabel | string | `labels.pagination` | No | Accessible name of the pagination `<nav>`. |
 | className | string | `''` | No | Additional classes merged onto the root `<div>`. |
 | ...props | object | `—` | No | Any other native HTML attributes are passed through to the root `<div>`. |
 
@@ -1260,6 +1411,7 @@ import { Stepper } from 'react-atomic-design-system';
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
 | steps | array of object | `—` | Yes | Each item: `{ id: number, label: string, description?: string, href?: string, status?: 'done' \| 'active' \| 'inactive' }`. `href` is used as the step link's `href`; `status` drives text color and whether a checkmark icon is shown. Declared required via PropTypes, with `id` and `label` required on each step. |
+| ariaLabel | string | `labels.progress` | No | Accessible name of the stepper `<nav>`. |
 
 **Example**
 
@@ -1275,74 +1427,107 @@ import { Stepper } from 'react-atomic-design-system';
 
 #### Tabs
 
-A responsive tab bar: a native `<select>` dropdown on mobile and a row of tab buttons on desktop, each optionally carrying a badge. Supports outline/filled visual styles and a pluggable badge component.
+Responsive tabs: a native `<select>` on mobile and an accessible tab list on desktop. The desktop list follows the WAI-ARIA tabs pattern:
+
+- `role="tablist"` / `role="tab"`, with `aria-selected`, `aria-controls` and a roving `tabindex`.
+- ArrowLeft / ArrowRight move between tabs and activate them; Home / End jump to the first / last tab.
+- Each tab can carry a badge.
+
+Render the content of each tab in a `TabPanel` (`role="tabpanel"`, `aria-labelledby`).
 
 **Import**
 
 ```jsx
-import { Tabs } from 'react-atomic-design-system';
+import { Tabs, TabPanel, getTabId } from 'react-atomic-design-system';
 ```
 
 **Props**
 
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| tabs | array of object | `—` | Yes | Each item: `{ name: string, current?: boolean, badge?: node, badgeProps?: object }`. `name` is the tab's label/value; `current` marks the active tab; `badge` (if present) is rendered via the badge component. |
-| onChange | function | `—` | No | Called with the selected tab's `name` when a desktop tab button is clicked, or with the `<select>`'s value on mobile. |
-| variant | string enum: `outline`, `filled` | `'outline'` | No | Controls the active/inactive tab styling. |
-| size | string enum: `sm`, `md` | `'md'` | No | Controls tab padding/text size. |
-| color | string enum: `primary`, `secondary` | `'primary'` | No | Controls the active/inactive color scheme. |
-| className | string | `—` | No | Additional classes merged onto the root `<div>`. |
-| badgeComponent | component | `Badge` (the atom) | No | Custom component used to render each tab's `badge`; receives `tab.badgeProps` as props and the badge content as `children`. |
-| ...props | object | `—` | No | Any other native HTML attributes are passed through to the root `<div>`. |
+| tabs | array of object | `—` | Yes | Each item: `{ name, label?, current?, disabled?, badge?, badgeProps?, id?, panelId? }`. `name` is the value passed to `onChange`; `label` is the visible (translated) text and defaults to `name`; `panelId` is the id of the matching `TabPanel`; `id` is the tab's DOM id (generated if omitted). |
+| onChange | function | `—` | No | Called with the selected tab's `name`. |
+| ariaLabel | string | `—` | No | Accessible name of the tab list (or use `ariaLabelledBy`). |
+| ariaLabelledBy | string | `—` | No | Id of an element labelling the tab list. |
+| id | string | auto | No | Base id for generated tab ids (`getTabId(id, name)`). |
+| variant | string enum: `outline`, `filled` | `'outline'` | No | Active/inactive styling. |
+| size | string enum: `sm`, `md` | `'md'` | No | Padding/text size. |
+| color | string enum: `primary`, `secondary` | `'primary'` | No | Color scheme. |
+| className | string | `—` | No | Additional classes on the root `<div>`. |
+| badgeComponent | component | `Badge` | No | Component used to render `badge`. |
+| ...props | object | `—` | No | Passed through to the root `<div>`. |
+
+`TabPanel` props: `id` (required), `tabId` (required; the id of the tab that controls it), `hidden`, plus any `<div>` attribute.
 
 **Example**
 
 ```jsx
 <Tabs
+  id="settings"
+  ariaLabel={t('settings.sections')}
   tabs={[
-    { name: 'Overview', current: true },
-    { name: 'Activity', current: false, badge: 3 },
+    { name: 'overview', label: t('overview'), current: tab === 'overview', panelId: 'panel-overview' },
+    { name: 'activity', label: t('activity'), current: tab === 'activity', panelId: 'panel-activity', badge: 3 },
   ]}
-  onChange={(name) => console.log(name)}
-  variant="outline"
-  color="primary"
+  onChange={setTab}
 />
+<TabPanel id="panel-overview" tabId={getTabId('settings', 'overview')} hidden={tab !== 'overview'}>…</TabPanel>
+<TabPanel id="panel-activity" tabId={getTabId('settings', 'activity')} hidden={tab !== 'activity'}>…</TabPanel>
 ```
 
 #### Toast
 
-A dismissible inline alert/notification card with a colored icon badge (by type), a title, a description, and a close button.
+A notification card with a colored icon badge (by type), a title, a description and a close button. Use it on its own, or through the built-in central toast system (`ToastProvider` + `useToast`), which handles the queue, showing and hiding, timers and stacking.
+
+- `open` shows or hides the toast. `duration` (ms) dismisses it automatically through `onClose`; the timer pauses while the toast is hovered or focused.
+- Errors and warnings use `role="alert"`; other types use `role="status"`.
+- It has no built-in text: pass `title`, `description` and `closeLabel` (or set `labels.close`).
 
 **Import**
 
 ```jsx
-import { Toast } from 'react-atomic-design-system';
+import { Toast, ToastProvider, useToast } from 'react-atomic-design-system';
 ```
 
 **Props**
 
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| type | string enum: `primary`, `success`, `warning`, `error` | `'primary'` | No | Controls the icon badge's background/text color scheme. |
-| title | string | `'Notification'` | No | Bold title text. |
-| description | string | `'This is a toast message.'` | No | Body text under the title. |
-| icon | node | `—` | No | Icon element rendered inside the colored icon badge. |
-| onClose | function | `() => {}` | No | Click handler for the close (×) button. |
-| className | string | `''` | No | Additional classes merged onto the root `<div>`. |
+| type | string enum: `primary`, `success`, `warning`, `error` | `'primary'` | No | Color scheme and live-region politeness. |
+| title | node | `—` | No | Bold title text. |
+| description | node | `—` | No | Body text under the title. |
+| icon | node | `—` | No | Decorative icon inside the colored badge. |
+| open | bool | `true` | No | Shows / hides the toast. |
+| duration | number or `null` | `null` | No | Auto-dismiss delay in ms (calls `onClose`); `null` disables the timer. |
+| onClose | function | `—` | No | Called by the close button and the timer. The close button only renders when this is set. |
+| closeLabel | string | `labels.close` | No | Accessible name of the close button. |
+| showClose | bool | `true` | No | Set to `false` to hide the close button even when `onClose` is set. |
+| className | string | `''` | No | Additional classes on the root element. |
 
-Note: unlike a typical toast system, this component does not manage visibility, timers, or portal/stacking behavior itself — there is no `open` prop; the host application is responsible for conditionally rendering `Toast` and for auto-dismiss timing.
+**ToastProvider props**
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| duration | number or `null` | `5000` | Default auto-dismiss delay in ms. |
+| maxToasts | number | `3` | Maximum number of toasts shown at once. |
+| position | `top-right`, `top-left`, `bottom-right`, `bottom-left`, `top-center`, `bottom-center` | `top-right` | Where the toast stack appears. |
+| closeLabel | string | `labels.close` | Accessible name of each close button. |
+| regionLabel | string | `—` | Accessible name of the toast region. |
+| className | string | `—` | Additional classes on the toast region. |
+
+**`useToast()`** returns `{ toast(options) => id, dismiss(id?), toasts }`. `options` accepts the Toast props (except `open`) plus an optional `id`.
 
 **Example**
 
 ```jsx
-<Toast
-  type="success"
-  title="Saved"
-  description="Your changes have been saved."
-  icon={<CheckIcon className="size-4" />}
-  onClose={() => setShowToast(false)}
-/>
+// once, near the root
+<ToastProvider closeLabel={t('close')} regionLabel={t('notifications')}>
+  <App />
+</ToastProvider>
+
+// anywhere below
+const { toast } = useToast();
+toast({ type: 'success', title: t('saved'), description: t('saved.body'), duration: 4000 });
 ```
 
 #### Toggle
@@ -1385,7 +1570,7 @@ import { Toggle } from 'react-atomic-design-system';
 
 #### Tooltip
 
-A hover-triggered (or always-visible) tooltip that wraps its `children` as the trigger element and renders a small floating panel with a label, optional description, and a directional arrow.
+An accessible tooltip that wraps its trigger (`children`). The bubble has `role="tooltip"` and the trigger points to it with `aria-describedby`. It opens on hover **and** on keyboard focus, and closes on mouse leave, blur or Escape. The trigger should be focusable, for example a `<button>`.
 
 **Import**
 
@@ -1397,19 +1582,20 @@ import { Tooltip } from 'react-atomic-design-system';
 
 | Prop | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| label | string | `—` | No | Bold text shown in the tooltip panel. |
-| description | string | `—` | No | Additional text shown under `label` (only rendered when present). |
-| arrow | string enum: `top-center`, `bottom-center`, `bottom-left`, `bottom-right`, `right`, `left`, `none`, `auto` | `'auto'` | No | Position of the tooltip's arrow/caret. Note: only the listed values have defined positions in `arrowPositions`; `'auto'` (the default) does not match any key, so no arrow position class is applied unless a valid value is passed explicitly. |
-| variant | string enum: `primary`, `secondary`, `tertiary` | `'primary'` | No | Controls the tooltip panel's background/text color scheme. |
-| alwaysVisible | bool | `false` | No | When `true`, the tooltip is always shown (no hover-triggered `group`/opacity behavior); when `false`, it shows on hover of `children`. |
-| className | string | `—` | No | Additional classes merged onto the root wrapper `<div>`. |
-| children | node | `—` | No | The trigger element the tooltip is attached to/positioned relative to. |
+| label | node | `—` | Yes | Bold text shown in the tooltip. |
+| description | node | `—` | No | Additional text under `label`. |
+| arrow | string enum: `top-center`, `bottom-center`, `bottom-left`, `bottom-right`, `right`, `left`, `none`, `auto` | `'auto'` | No | Position of the arrow. `'auto'` applies no position class. |
+| variant | string enum: `primary`, `secondary`, `tertiary` | `'primary'` | No | Color scheme. |
+| alwaysVisible | bool | `false` | No | Always show the tooltip. |
+| className | string | `—` | No | Additional classes on the wrapper. |
+| id | string | auto | No | Id of the tooltip element. |
+| children | node | `—` | Yes | The trigger. A single element child receives `aria-describedby` directly. |
 
 **Example**
 
 ```jsx
-<Tooltip label="Save" description="Save your changes" arrow="top-center">
-  <button>Save</button>
+<Tooltip label={t('save')} description={t('save.hint')} arrow="top-center">
+  <button type="button">{t('save')}</button>
 </Tooltip>
 ```
 

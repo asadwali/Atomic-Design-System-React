@@ -11,8 +11,10 @@ import Button from "../../atoms/Button/Button";
 import DatePicker from "../../atoms/DatePicker/DatePicker";
 import Input from "../../atoms/InputField/Input";
 import DropdownSelect from "../Dropdown/SelectDropdown";
+import { useLabels } from "../../../lib/labels";
 
-const FilterPanel = ({ onSearch, onReset }) => {
+const FilterPanel = ({ onSearch, onReset, labels: labelOverrides = {}, statusOptions }) => {
+    const labels = { ...useLabels(), ...labelOverrides };
     const [filters, setFilters] = useState({
         name: "",
         email: "",
@@ -28,7 +30,7 @@ const FilterPanel = ({ onSearch, onReset }) => {
         if (onSearch) onSearch(filters);
     };
 
-    const status = [
+    const status = statusOptions ?? [
         { name: 'Active', statusColor: 'text-green-500' },
         { name: 'Vacation', statusColor: 'text-yellow-400' },
         { name: 'Left', statusColor: 'text-red-500' },
@@ -43,9 +45,9 @@ const FilterPanel = ({ onSearch, onReset }) => {
                 <Button
                     variant="outline"
                     className="ml-auto sm:ml-0"
-                    leftIcon={<ListFilter size={20} />}
+                    leftIcon={<ListFilter aria-hidden="true" size={20} />}
                 >
-                    Filters
+                    {labels.filters}
                 </Button>
             </SheetTrigger>
 
@@ -54,35 +56,35 @@ const FilterPanel = ({ onSearch, onReset }) => {
                 className="p-0 flex flex-col w-xs sm:w-sm bg-white border-l-0"
             >
                 {/* Header */}
-                <SheetTitle className="text-lg bg-primary text-white px-6 py-4 font-semibold">Filter Records</SheetTitle>
+                <SheetTitle className="text-lg bg-primary text-white px-6 py-4 font-semibold">{labels.filterRecords}</SheetTitle>
 
                 {/* Body */}
                 <div className="flex-1 px-6 py-4 overflow-y-auto space-y-4">
                     <Input
-                        label="Name"
+                        label={labels.name}
                         type="text"
                         value={filters.name}
                         onChange={(e) => setFilters({ ...filters, name: e.target.value })}
-                        placeholder="Enter name"
+                        placeholder={labels.namePlaceholder}
                         variant="default"
                         size="default"
                     />
 
                     <Input
-                        label="Email"
+                        label={labels.email}
                         type="email"
                         value={filters.email}
                         onChange={(e) => setFilters({ ...filters, email: e.target.value })}
-                        placeholder="Enter email"
+                        placeholder={labels.emailPlaceholder}
                         variant="default"
                         size="default"
                     />
 
                     <DropdownSelect
-                        label="Status"
+                        label={labels.status}
                         items={status}
                         variant="statusIndicator"
-                        placeholder="Select a status"
+                        placeholder={labels.statusPlaceholder}
                         searchable={true}
                         showPlaceholderIcon={true}
                         placeholderIcon={<Search className="size-5 text-gray-400" />}
@@ -92,7 +94,7 @@ const FilterPanel = ({ onSearch, onReset }) => {
                         }}
                     />
 
-                    <DatePicker label= "To" date={selectedDate} onDateChange={setSelectedDate} />
+                    <DatePicker label={labels.date} date={selectedDate} onDateChange={setSelectedDate} />
                 </div>
 
                 {/* Footer Buttons */}
@@ -101,9 +103,9 @@ const FilterPanel = ({ onSearch, onReset }) => {
                         size="sm"
                         className="w-1/2"
                         onClick={handleSearch}
-                        leftIcon={<Search size={20} />}
+                        leftIcon={<Search aria-hidden="true" size={20} />}
                     >
-                        Search
+                        {labels.search}
                     </Button>
 
                     <Button
@@ -111,9 +113,9 @@ const FilterPanel = ({ onSearch, onReset }) => {
                         variant="outline"
                         className="w-1/2"
                         onClick={handleReset}
-                        leftIcon={<RotateCcw size={20} />}
+                        leftIcon={<RotateCcw aria-hidden="true" size={20} />}
                     >
-                        Reset
+                        {labels.reset}
                     </Button>
                 </div>
 

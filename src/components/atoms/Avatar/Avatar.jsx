@@ -50,7 +50,8 @@ const Avatar = ({
   placeholderIcon = null,
   companyIcon = null,
   companyImageUrl = '',
-  alt = 'Avatar',
+  alt,
+  companyAlt = '',
   showNotification = false,
   notificationColor = 'bg-green-500',
 
@@ -72,7 +73,7 @@ const Avatar = ({
         )}
       >
         {imageUrl ? (
-          <img src={imageUrl} alt={alt} className="object-cover w-full h-full" />
+          <img src={imageUrl} alt={alt ?? userName} className="object-cover w-full h-full" />
         ) : type === 'initials' && initials ? (
           <div className="flex items-center justify-center w-full h-full bg-blue-50 text-blue-600 font-semibold text-sm uppercase">
             {initials}
@@ -110,7 +111,7 @@ const Avatar = ({
           {companyImageUrl ? (
             <img
               src={companyImageUrl}
-              alt="company"
+              alt={companyAlt}
               className="object-cover w-full h-full rounded-full"
             />
           ) : (

@@ -1,5 +1,6 @@
 import clsx from 'clsx';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { useLabels } from '../../../lib/labels';
 
 const arrowVariants = {
   ghost: 'bg-transparent text-gray-600 hover:bg-gray-100',
@@ -13,15 +14,23 @@ const PaginationInfoBar = ({
   onPageChange,
   variant = 'ghost',         // 'ghost' | 'outline' | 'arrows-only'
   layout = 'top',            // 'top' | 'center' | 'split' | 'mobile'
-  prevLabel = 'Previous',
-  nextLabel = 'Next',
+  prevLabel,
+  nextLabel,
+  pageInfoLabel,
+  ariaLabel,
   className = '',
   ...props
 }) => {
+  const labels = useLabels();
+  const prevText = prevLabel ?? labels.previous;
+  const nextText = nextLabel ?? labels.next;
+  const pageInfo = (pageInfoLabel ?? labels.pageInfo)(currentPage, totalPages);
   const arrowStyle = arrowVariants[variant];
 
   const renderButton = (type) => (
     <button
+      type="button"
+      aria-label={variant === 'arrows-only' ? (type === 'prev' ? prevText : nextText) : undefined}
       onClick={() => {
         if (type === 'prev') onPageChange(Math.max(1, currentPage - 1));
         if (type === 'next') onPageChange(Math.min(totalPages, currentPage + 1));
@@ -33,12 +42,12 @@ const PaginationInfoBar = ({
       )}
     >
       {variant === 'arrows-only' ? (
-        type === 'prev' ? <ArrowLeft size={16} /> : <ArrowRight size={16} />
+        type === 'prev' ? <ArrowLeft aria-hidden="true" size={16} /> : <ArrowRight aria-hidden="true" size={16} />
       ) : (
         <>
-          {type === 'prev' && <ArrowLeft size={16} />}
-          {type === 'prev' ? prevLabel : nextLabel}
-          {type === 'next' && <ArrowRight size={16} />}
+          {type === 'prev' && <ArrowLeft aria-hidden="true" size={16} />}
+          {type === 'prev' ? prevText : nextText}
+          {type === 'next' && <ArrowRight aria-hidden="true" size={16} />}
         </>
       )}
     </button>
@@ -50,7 +59,7 @@ const PaginationInfoBar = ({
         return (
           <div className="flex flex-col gap-2 sm:flex-row justify-between items-center">
             <div className="text-sm font-medium text-gray-700">
-              Page {currentPage} of {totalPages}
+              {pageInfo}
             </div>
             <div className="flex gap-2">
               {renderButton('prev')}
@@ -67,7 +76,7 @@ const PaginationInfoBar = ({
               {renderButton('next')}
             </div>
             <div className="text-sm font-medium text-gray-700">
-              Page {currentPage} of {totalPages}
+              {pageInfo}
             </div>
           </div>
         );
@@ -77,7 +86,7 @@ const PaginationInfoBar = ({
           <div className="grid grid-cols-3 items-center">
             <div className="flex justify-start">{renderButton('prev')}</div>
             <div className="flex justify-center text-sm font-medium text-gray-700">
-              Page {currentPage} of {totalPages}
+              {pageInfo}
             </div>
             <div className="flex justify-end">{renderButton('next')}</div>
           </div>
@@ -88,7 +97,7 @@ const PaginationInfoBar = ({
           <div className="flex items-center justify-between w-full">
             {renderButton('prev')}
             <div className="text-sm font-medium text-gray-700">
-              Page {currentPage} of {totalPages}
+              {pageInfo}
             </div>
             {renderButton('next')}
           </div>
@@ -100,9 +109,9 @@ const PaginationInfoBar = ({
   };
 
   return (
-    <div className={clsx('w-full', className)} {...props}>
+    <nav aria-label={ariaLabel ?? labels.pagination} className={clsx('w-full', className)} {...props}>
       {renderLayout()}
-    </div>
+    </nav>
   );
 };
 

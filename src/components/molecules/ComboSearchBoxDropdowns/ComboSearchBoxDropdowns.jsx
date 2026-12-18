@@ -1,10 +1,13 @@
+import { useLabels } from '../../../lib/labels';
 import { useState, useRef, useEffect } from "react";
 import { ChevronDown, Check, User, Circle } from "lucide-react";
 import Avatar from "../../atoms/Avatar/Avatar";
 
 const ComboboxDropdown = ({
+  searchPlaceholder,
+  noResultsText,
   label = "",
-  placeholder = "Select an option",
+  placeholder,
   leftIcon = null,
   showSecondaryText = true,
   showRightAvatar = true,
@@ -19,6 +22,8 @@ const ComboboxDropdown = ({
   defaultSelected = null,
   searchable = false,
 }) => {
+  const labels = useLabels();
+  placeholder = placeholder ?? labels.selectPlaceholder;
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState(defaultSelected);
@@ -99,7 +104,8 @@ const ComboboxDropdown = ({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search..."
+                placeholder={searchPlaceholder ?? labels.searchPlaceholder}
+                aria-label={searchPlaceholder ?? labels.searchPlaceholder}
                 className="w-full outline-none text-sm text-gray-700"
               />
             </div>
@@ -122,7 +128,7 @@ const ComboboxDropdown = ({
             ))
           ) : (
             <div className="px-3 py-2 text-sm text-gray-500">
-              No results found
+              {noResultsText ?? labels.noResults}
             </div>
           )}
         </div>

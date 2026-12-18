@@ -343,7 +343,7 @@ const InputFieldsTemplate = () => {
 
             </div>
 
-             <DatePicker date={selectedDate} onDateChange={setSelectedDate} />
+             <DatePicker label="Schedule Date" date={selectedDate} onDateChange={setSelectedDate} />
         </>
     )
 }

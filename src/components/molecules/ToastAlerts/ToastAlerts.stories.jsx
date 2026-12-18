@@ -12,6 +12,8 @@ export default {
     description: { control: 'text' },
     icon: { control: false },
     onClose: { action: 'closed' },
+    closeLabel: { control: 'text' },
+    duration: { control: 'number' },
   },
 };
 
@@ -28,6 +30,7 @@ const Template = (args) => (
 
 export const Primary = Template.bind({});
 Primary.args = {
+  closeLabel: 'Close',
   type: 'primary',
   title: 'Info Message',
   description: 'This is a primary toast message.',

@@ -41,7 +41,7 @@ const BadgeGroup = ({
   size = "md",
   showButton = false,
   buttonPosition = "right",
-  buttonLabel = "Click",
+  buttonLabel,
   buttonIcon,
   buttonIconPosition = "right",
 }) => {

@@ -1,5 +1,6 @@
 import clsx from 'clsx';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { useLabels } from '../../../lib/labels';
 
 const colorStyles = {
   primary: {
@@ -26,10 +27,14 @@ const Pagination = ({
   color = 'primary',
   arrowStyle = 'ghost',
   shape = 'square', // 'square' | 'circle'
-  prevLabel = 'Previous',
-  nextLabel = 'Next',
+  prevLabel,
+  nextLabel,
+  ariaLabel,
   className = '',
 }) => {
+  const labels = useLabels();
+  const prevText = prevLabel ?? labels.previous;
+  const nextText = nextLabel ?? labels.next;
   const getPageNumbers = () => {
     const pages = [];
     const leftCount = 3;
@@ -70,19 +75,21 @@ const Pagination = ({
   const shapeClass = shapeStyles[shape] || shapeStyles.square;
 
   return (
-    <div className={clsx('grid grid-cols-3 items-center w-full mx-auto', className)}>
+    <nav aria-label={ariaLabel ?? labels.pagination} className={clsx('grid grid-cols-3 items-center w-full mx-auto', className)}>
       {/* Previous */}
       <div className="flex justify-start">
         <button
+          type="button"
+          aria-label={arrowStyle === 'arrows-only' ? prevText : undefined}
           onClick={() => onPageChange(Math.max(1, currentPage - 1))}
-          disabled={currentPage === 1}
+          disabled={currentPage <= 1}
           className={clsx(
             'rounded px-3 py-1 text-sm disabled:opacity-40 flex items-center gap-1',
             arrowBtn
           )}
         >
-          <ArrowLeft size={16} />
-          {arrowStyle !== 'arrows-only' && prevLabel}
+          <ArrowLeft aria-hidden="true" size={16} />
+          {arrowStyle !== 'arrows-only' && prevText}
         </button>
       </div>
 
@@ -90,9 +97,12 @@ const Pagination = ({
       <div className="flex justify-center gap-1 flex-wrap">
         {getPageNumbers().map((page, idx) => (
           <button
+            type="button"
             key={idx}
             onClick={() => goToPage(page)}
             disabled={page === '...'}
+            aria-label={page === '...' ? labels.morePages : labels.goToPage(page)}
+            aria-current={page === currentPage ? 'page' : undefined}
             className={clsx(
               'text-sm font-medium flex items-center justify-center',
               shapeClass,
@@ -108,18 +118,20 @@ const Pagination = ({
       {/* Next */}
       <div className="flex justify-end">
         <button
+          type="button"
+          aria-label={arrowStyle === 'arrows-only' ? nextText : undefined}
           onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
-          disabled={currentPage === totalPages}
+          disabled={currentPage >= totalPages}
           className={clsx(
             'rounded px-3 py-1 text-sm disabled:opacity-40 flex items-center gap-1',
             arrowBtn
           )}
         >
-          {arrowStyle !== 'arrows-only' && nextLabel}
-          <ArrowRight size={16} />
+          {arrowStyle !== 'arrows-only' && nextText}
+          <ArrowRight aria-hidden="true" size={16} />
         </button>
       </div>
-    </div>
+    </nav>
   );
 };
 

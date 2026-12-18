@@ -17,6 +17,7 @@ const ToastAlertsTemplate = () => {
                             title="Success!"
                             description="Your action was successful."
                             icon={<Info className="size-5" />}
+                            closeLabel="Close"
                             onClose={() => setShowToast(false)}
                         />
 
@@ -48,6 +49,7 @@ const ToastAlertsTemplate = () => {
                                 title="Warning!"
                                 description="Be cautious with this step."
                                 icon={<Info className="size-5" />}
+                                closeLabel="Close"
                                 onClose={() => setShowToast(false)} // 👈 hide on close
                             />
                         )}
